@@ -14,9 +14,10 @@ MIN_MAJOR = 32
 SOURCE = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent)) / "obs"
 # Hier sucht OBS Plugins fuer alle Installationsarten. Schreiben geht dort ohne Administratorrechte.
 TARGET = Path(os.environ.get("ProgramData", r"C:\ProgramData")) / "obs-studio" / "plugins" / "multichat-obs"
-FILES = {"multichat-obs.dll": TARGET / "bin" / "64bit" / "multichat-obs.dll", "start.html": TARGET / "data" / "start.html"}
+FILES = {"multichat-obs.dll": TARGET / "bin" / "64bit" / "multichat-obs.dll", "start.html": TARGET / "data" / "start.html",
+         "pixel.ttf": TARGET / "data" / "pixel.ttf"}  # Schrift des Designs MultiChat Pixel
 # Designs findet OBS nur in seinem eigenen Einstellungsordner
-DESIGNS = [f"MultiChat_{n}.obt" for n in ("Dark", "Light", "OLED")]
+DESIGNS = [f"MultiChat_{n}.obt" for n in ("Dark", "Light", "OLED", "Pixel", "XP", "XP_Dark", "Neon", "Terminal", "Pastel")]
 if os.environ.get("APPDATA"):
     FILES |= {n: Path(os.environ["APPDATA"]) / "obs-studio" / "themes" / n for n in DESIGNS}
 
@@ -110,7 +111,7 @@ def remove():
         except PermissionError:
             os.replace(dll, dll.with_name(f"{dll.name}.{int(time.time())}.alt"))
     _tidy()
-    for name in ("start.html", *DESIGNS):
+    for name in ("start.html", "pixel.ttf", *DESIGNS):
         if name in FILES:
             FILES[name].unlink(missing_ok=True)
     (TARGET / "bin" / "64bit" / "gezeigt").unlink(missing_ok=True)

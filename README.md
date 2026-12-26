@@ -59,7 +59,7 @@ Emotes, names and commands show up while you type. Tab inserts them, Enter still
 <details name="preview">
 <summary><b>Polls</b></summary>
 
-`/poll` starts a poll. Viewers type a number in chat, and MultiChat counts the votes from all platforms together.
+`/poll` starts a poll. Viewers type a number in chat, and MultiChat counts the votes from all platforms together. With the source “MultiChat Poll” in OBS, your viewers see the bars grow live.
 
 ![A poll is created, the votes from four platforms fill the bars, then the result is posted in chat](docs/poll.gif)
 
@@ -104,7 +104,7 @@ Messages, bars, lists and windows glide smoothly. Every animation has its own sw
 <details name="preview">
 <summary><b>Docks in OBS</b></summary>
 
-MultiChat right inside OBS Studio, with its own streamer, design and mod view. Events and the mod log each have a dock of their own. Chat and viewer count can also be shown on stream as sources, and the “Multichat Dockmanager” switches between dock layouts, for example for streaming and recording.
+MultiChat right inside OBS Studio, with its own streamer, design and mod view. Events and the mod log each have a dock of their own. Chat, viewer count and polls can also be shown on stream as sources, and the “Multichat Dockmanager” switches between dock layouts, for example for streaming and recording.
 
 ![OBS Studio with three MultiChat docks on the right: events with subs, bits, Kicks and a raid, the mod log below, and the chat](docs/obs-docks.png)
 
@@ -149,7 +149,7 @@ Accounts, credentials and deleted messages disappear, so nothing shows up on str
 
 ### Windows
 
-Download [MultiChat-Setup.exe](https://github.com/Backofenkartoffel/MultiChat/releases/latest/download/MultiChat-Setup.exe) and run it. The file is not signed. If Windows warns you about it, continue with “More info” and “Run anyway”.
+Download [MultiChat-Setup.exe](https://github.com/Backofenkartoffel/MultiChat/releases/latest/download/MultiChat-Setup.exe) and run it. A wizard asks whether you want only MultiChat or the OBS Tools as well, and where to put it. Run the file again later to repair, add the OBS Tools or remove everything. You can change the location at any time in the settings under “General”, MultiChat then moves itself. The file is not signed. If Windows warns you about it, continue with “More info” and “Run anyway”.
 
 ### Linux
 
@@ -235,6 +235,7 @@ The setup is cumbersome because Google requires your own project for it. You don
 - Several streamers as profiles, switched with one click at the top left. Colored dots show who is live where.
 - Live status and viewer count for each platform
 - Emotes from Twitch, Kick, BetterTTV, FrankerFaceZ and 7TV, with favorites
+- Sub, mod, VIP and other badges as text or as the platform's icons, including the streamer's own sub badges
 - Suggestions while typing: emotes, names after @ and commands after /
 - Arrow up in the text field brings back what you sent before, as in a terminal
 - Replies to you and @mentions stand out
@@ -251,7 +252,7 @@ The setup is cumbersome because Google requires your own project for it. You don
 
 **View**
 - Video next to or above the chat, freely resizable
-- Themes dark, light, OLED black and glass, your own accent color, font size
+- Ten themes: dark, light, OLED black, glass, Pixel, XP, XP dark, Neon, Terminal and Pastel, your own accent color, font size
 - Full screen with F11, top bar and sidebar fold away
 - Sidebar on the right, left, top or bottom, just drag it there by its arrow
 - Animations, switchable one by one or all together
@@ -262,7 +263,7 @@ The setup is cumbersome because Google requires your own project for it. You don
 
 **For streamers**
 - **Streaming mode** hides accounts, credentials and deleted messages in case the window is visible on stream
-- **OBS docks** (Windows, OBS 32 or newer): chat, events and mod log right inside OBS, plus the chat as a source for your stream, a manager for dock layouts and three OBS themes, installed in the settings under “OBS” or [on its own](https://github.com/Backofenkartoffel/MultiChat-OBS-Tools)
+- **OBS docks** (Windows, OBS 32 or newer): chat, events and mod log right inside OBS, plus chat, viewer count and polls as sources for your stream, a manager for dock layouts and nine OBS themes, installed in the settings under “OBS” or [on its own](https://github.com/Backofenkartoffel/MultiChat-OBS-Tools)
 
 <details>
 <summary><b>Tips</b></summary>

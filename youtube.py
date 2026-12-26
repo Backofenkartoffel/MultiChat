@@ -109,7 +109,9 @@ def _message(item):
         badges = []
         for b in x.get("authorBadges", []):
             b = b.get("liveChatAuthorBadgeRenderer", {})
-            badges.append(BADGES.get((b.get("icon") or {}).get("iconType"), "") or (tr("Mitglied") if "customThumbnail" in b else ""))
+            pics = (b.get("customThumbnail") or {}).get("thumbnails") or []  # Mitglieder: Bild des Kanals
+            badges.append(BADGES.get((b.get("icon") or {}).get("iconType"), "") or
+                          ({"t": tr("Mitglied"), "img": pics[-1].get("url", ""), "tip": str(b.get("tooltip") or "")[:80]} if pics else ""))
         amount = _text(x.get("purchaseAmountText"))
         return [{"type": "msg", **base, "parts": _parts(x.get("message")), "badges": [b for b in [*badges, amount] if b], "amount": amount}]
     if kind == "liveChatPaidStickerRenderer":

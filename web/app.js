@@ -2,8 +2,8 @@
 const $ = (id) => document.getElementById(id);
 const DOCK = location.search.startsWith("?obs"); // laeuft als Dock in OBS
 // Neben dem Chat gibt es in OBS eigene Docks fuer das Mod-Protokoll und fuer Events
-const VIEW = { "?obs=mod": "mod", "?obs=events": "events" }[location.search] || /^\?obs=(stream|viewers)\b/.exec(location.search)?.[1] || "chat";
-const COUNTER = VIEW === "viewers", STREAM = COUNTER || VIEW === "stream"; // Quellen in OBS: Chat und Zuschauerzahl, das sehen die Zuschauer
+const VIEW = { "?obs=mod": "mod", "?obs=events": "events" }[location.search] || /^\?obs=(stream|viewers|poll)\b/.exec(location.search)?.[1] || "chat";
+const COUNTER = VIEW === "viewers", BALLOT = VIEW === "poll", STREAM = COUNTER || BALLOT || VIEW === "stream"; // Quellen in OBS: Chat, Zuschauerzahl und Umfrage, das sehen die Zuschauer
 document.body.classList.add("view-" + VIEW);
 
 /* Sprache: Im Code stehen die Texte auf Deutsch, I18N (aus /lang.js) enthaelt die englischen. */
@@ -88,7 +88,7 @@ async function api(path, body) {
   return d;
 }
 
-const prefs = { words: "", people: "", muted: [], side_log: "mod", hover: true, mentions: true, insults: false, insults_tr: true, suggest: true, stream: false, mod: true, bttv: true, ffz: true, seventv: true, emote_anim: true, ram: 0, ram_ignore: 0, stats: false, skip_update: "", slow_ignore: false, profile: "custom", head_hidden: false, side_hidden: false, side_width: 320, side_height: 35, side_pos: "right", chat_pos: "bottom", video: "", video_h: 42, video_w: 65, theme: "dark", accent: "#a970ff", name_colors: true, zebra: false, anim: true, anim_off: "", anim_speed: "normal", font: 14, frost: 40, tint: 65 }; // liegt verschluesselt beim Server, nichts in der Seite
+const prefs = { words: "", people: "", muted: [], side_log: "mod", hover: true, mentions: true, insults: false, insults_tr: true, suggest: true, stream: false, mod: true, bttv: true, ffz: true, seventv: true, emote_anim: true, badge_icons: false, ram: 0, ram_ignore: 0, stats: false, skip_update: "", slow_ignore: false, profile: "custom", head_hidden: false, side_hidden: false, side_width: 320, side_height: 35, side_pos: "right", chat_pos: "bottom", video: "", video_h: 42, video_w: 65, theme: "dark", accent: "#a970ff", name_colors: true, zebra: false, anim: true, anim_off: "", anim_speed: "normal", font: 14, frost: 40, tint: 65 }; // liegt verschluesselt beim Server, nichts in der Seite
 let state = { channels: {}, streamers: [], users: {}, setup: {} };
 const PLATFORMS = ["twitch", "kick", "youtube", "tiktok"];
 const WRITE = ["twitch", "kick", "youtube"]; // TikTok laesst Programme nur mitlesen
@@ -364,7 +364,7 @@ function add(m) {
   if (m.event) node.append(el("span", { class: "gift" }, m.label));
   if (m.system) node.append(m.text);
   else {
-    for (const b of m.badges) node.append(el("span", { class: "badge" + (b === "Mod" || b === "Streamer" ? " mod" : "") }, b));
+    node.append(...badgeNodes(m));
     const name = el("button", { class: "name", title: tr("Profil öffnen"), onclick: () => openCard(m) }, m.name);
     name.style.color = readable(m.color, m.name);
     node.append(name, el("span", { class: "body" }, ...withEmotes(m.parts)));
@@ -396,10 +396,61 @@ function add(m) {
   follow(); showResume();
   if (slide) {
     // Solange der Chat nicht voll ist, rueckt nichts nach oben. Dann bleibt alles stehen, und nur die neue Zeile gleitet herein.
-    const moved = Math.min(node.offsetHeight, log.scrollHeight - log.clientHeight);
+    const height = node.offsetHeight + (STREAM ? streamOpts.gap : 0), moved = Math.min(height, log.scrollHeight - log.clientHeight);
     if (moved > 0) slideUp(lines, moved);
-    if (moved < node.offsetHeight) node.animate([{ opacity: 0, translate: "0 12px" }, { opacity: 1, translate: "0 0" }], { duration: 240 * pace, easing: "cubic-bezier(.2, .7, .3, 1)" });
+    if (moved < height) node.animate([{ opacity: 0, translate: "0 12px" }, { opacity: 1, translate: "0 0" }], { duration: 240 * pace, easing: "cubic-bezier(.2, .7, .3, 1)" });
   }
+}
+/* Abzeichen vor dem Namen: als Text oder als Symbole. Ein Abzeichen ist ein Text oder { t: Text, img: Bild, tip: Hinweis }.
+   Statt img steht bei Twitch set ("subscriber/12") und bei Kick months, die Bilder dazu kennt der Raum. Ohne t gibt es nur das Bild. */
+const BADGE_KIND = { Streamer: "streamer", Mod: "mod", VIP: "vip", Sub: "sub", OG: "og", "✓": "ok", [tr("Mitglied")]: "sub" };
+// Wo die Plattform kein Bild mitliefert: eigene kleine Zeichnungen
+const BADGE_DRAWING = {
+  streamer: ["#d8343f", "M4 7.5h10v9H4zM15 11l5-3v8l-5-3z"], mod: ["#1c8c3c", "M12 3.5l7 2.5v5.2c0 4.3-2.9 7.5-7 9.3-4.1-1.8-7-5-7-9.3V6z"],
+  vip: ["#c81fa0", "M7.5 5h9l4 5.5L12 20 3.5 10.5z"], sub: ["#7d50da", "M12 3.5l2.6 5.5 6 .8-4.4 4.2 1.1 6L12 17.1 6.7 20l1.1-6L3.4 9.8l6-.8z"],
+  og: ["#b8860b", "M8 7a5 5 0 1 0 0 10A5 5 0 0 0 8 7zm0 2.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5zM18 7a5 5 0 1 0 3 9v-5h-4v2h1.7v1.8A2.5 2.5 0 1 1 20 10l1-2A5 5 0 0 0 18 7z"], ok: ["#5b6472", "M9.8 17.5L4.5 12.2l2-2 3.3 3.3 7.7-7.7 2 2z"],
+};
+// Allgemeine Twitch-Abzeichen, die auch ohne Anmeldung gehen. Alle anderen nennt Twitch nur angemeldeten Nutzern.
+const TWITCH_PIC = Object.fromEntries(Object.entries({ broadcaster: "5527c58c-fb7d-422d-b71b-f309dcb85cc1", moderator: "3267646d-33f0-4b17-b3df-f923a41db1d0",
+  lead_moderator: "0822047b-65e0-46f2-94a9-d1091d685d33", vip: "b817aba4-fad8-49e2-b88a-7cc744dfa6ec", partner: "d12a2e27-16f6-41d0-ab77-b780518f00a3",
+  subscriber: "5d9f2208-5dd8-11e7-8513-2ff4adfae661", founder: "511b78a9-ab37-472f-9569-457753bbe7d3" }).map(([k, id]) => [k, `https://static-cdn.jtvnw.net/badges/v1/${id}/2`]));
+const badgeText = (b) => typeof b === "string" ? b : b.t || "";
+function badgePic(b, room) {
+  if (b.set) return room.badges?.[b.set] || [TWITCH_PIC[b.set.split("/")[0]], ""];
+  if (b.months) return [room.subs?.filter(([from]) => from <= b.months).at(-1)?.[1], ""];
+  return [b.img, ""];
+}
+function badgeDrawing(kind, title) {
+  const ns = "http://www.w3.org/2000/svg", s = document.createElementNS(ns, "svg"), r = document.createElementNS(ns, "rect"), d = document.createElementNS(ns, "path"), t = document.createElementNS(ns, "title");
+  s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("class", "badge pic"); s.setAttribute("role", "img"); t.textContent = title;
+  r.setAttribute("width", 24); r.setAttribute("height", 24); r.setAttribute("rx", 4); r.setAttribute("fill", BADGE_DRAWING[kind][0]);
+  d.setAttribute("d", BADGE_DRAWING[kind][1]); d.setAttribute("fill", "#fff"); d.setAttribute("fill-rule", "evenodd");
+  s.append(t, r, d);
+  return s;
+}
+function badgeNodes(m) {
+  const chip = (t) => el("span", { class: "badge" + (t === "Mod" || t === "Streamer" ? " mod" : "") }, t);
+  if (!prefs.badge_icons) return [...new Set(m.badges.map(badgeText).filter(Boolean))].map(chip);
+  return m.badges.map((b) => {
+    const text = badgeText(b), kind = b.kind || BADGE_KIND[text], [url, name] = typeof b === "string" ? [] : badgePic(b, m.room), title = b.tip || name || text;
+    const plain = () => kind ? badgeDrawing(kind, title) : text ? chip(text) : null;
+    if (!url) return plain();
+    const img = el("img", { class: "badge pic", src: url, alt: text || title, title });
+    img.onerror = () => { const n = plain(); if (n) img.replaceWith(n); else img.remove(); };
+    return img;
+  }).filter(Boolean);
+}
+function redrawBadges(room) {
+  for (const m of messages) if (!m.system && (!room || m.room === room)) {
+    for (const n of m.node.querySelectorAll(".badge")) n.remove();
+    m.node.querySelector(".name").before(...badgeNodes(m));
+  }
+  follow();
+}
+// Bilder von Twitch, samt den Sub-Abzeichen des Streamers
+async function loadBadges(room = rooms.twitch) {
+  if (!room?.id || room.platform !== "twitch" || !prefs.badge_icons || !state.users.twitch) return;
+  try { room.badges = await api("/api/twitch/badges?channel=" + room.id); redrawBadges(room); } catch { /* dann bleiben die allgemeinen */ }
 }
 const system = (room, text, extra) => push({ room, system: true, text, time: Date.now(), ...extra });
 // Subs und Spenden (Bits, Kicks) bekommen eine Farbe und ein Schildchen, damit sie im Chat auffallen
@@ -435,16 +486,17 @@ function toolButton(kind, title, run) {
 const banButton = (run) => sureButton(tr("Bannen"), run, { class: "danger" });
 
 // Namensfarben an das Farbschema anpassen: auf dunklem Grund aufhellen, auf hellem abdunkeln.
+const dark = (hue) => hue > 40 && hue < 195 ? 25 : 33; // Gelb, Gruen und Tuerkis wirken heller als andere Farben
 function readable(hex, name) {
   if (!/^#[0-9a-f]{6}$/i.test(hex || "")) {
     let h = 0; for (const c of name) h = (h * 31 + c.charCodeAt(0)) % 360;
-    return `hsl(${h} 70% ${light() ? 33 : 70}%)`;
+    return `hsl(${h} 70% ${light() ? dark(h) : 70}%)`;
   }
   const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
   const max = Math.max(r, g, b), min = Math.min(r, g, b), l = (max + min) / 2, d = max - min;
   const s = d ? d / (1 - Math.abs(2 * l - 1)) : 0;
   const h = !d ? 0 : max === r ? ((g - b) / d + 6) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
-  return `hsl(${h * 60} ${s * 100}% ${light() ? Math.min(l * 100, 33) : Math.max(l * 100, 72)}%)`;
+  return `hsl(${h * 60} ${s * 100}% ${light() ? Math.min(l * 100, dark(h * 60)) : Math.max(l * 100, 72)}%)`;
 }
 
 /* ---------- Fenster: Titelleiste und Glas ---------- */
@@ -578,7 +630,7 @@ addEventListener("resize", showMaximized);
 // Ohne Milchglas-Regler waere "Toenung" unter Linux missverstaendlich, dort stellt man die Durchsichtigkeit ein (0 bis 100)
 const tintOf = (v) => state.system === "linux" ? Math.round(1000 - v * 8.5) / 10 : v;
 const sliderOf = (tint) => state.system === "linux" ? Math.round((100 - tint) / 0.85) : tint;
-const light = () => document.documentElement.dataset.theme === "light";
+const light = () => ["light", "xp", "pastel"].includes(document.documentElement.dataset.theme);
 /* Animationen. Jede steht hier mit Namen und hat ihren eigenen Schalter, prefs.anim schaltet alle zusammen.
    Der Name wird zur Klasse "an-<Name>" am body, abgeschaltete stehen in prefs.anim_off. Die Dauer haengt an --pace.
    Hat der Nutzer noch nichts gewaehlt, gilt die Einstellung des Systems. */
@@ -798,7 +850,7 @@ function openCard(m) {
   const to = (label, minutes) => sureButton(label, () => act("timeout", who, { minutes, reason: reason.value }));
   c.replaceChildren(...[
     el("div", { class: "head" }, el("b", {}, logo(m.platform), m.name), el("span", { class: "row" }, star, mute, el("button", { onclick: closeCard }, tr("Schließen")))),
-    el("p", { class: "hint" }, LABEL[m.platform] + (m.badges?.length ? ", " + m.badges.join(", ") : "")),
+    el("p", { class: "hint" }, LABEL[m.platform] + ["", ...new Set((m.badges || []).map(badgeText).filter(Boolean))].join(", ")),
     WRITE.includes(m.platform) ? el("div", { class: "modonly" }, reason,
     el("div", { class: "chips" }, to("1 min", 1), to("10 min", 10), to(tr("1 Std"), 60), to(tr("1 Tag"), 1440), m.platform === "youtube" ? null : to(tr("7 Tage"), 10080),
       m.platform === "twitch" ? el("button", { onclick: () => {
@@ -1168,7 +1220,7 @@ function saveDock() {
 function dockView(s) {
   if (!DOCK) return s;
   const was = JSON.stringify(dockPrefs);
-  if (STREAM) { lastStatus = s; dockPrefs.streamer = streamOpts.streamer || s.active; }
+  if (STREAM) { lastStatus = s; dockPrefs.streamer = BALLOT ? null : streamOpts.streamer || s.active; } // die Umfrage braucht keinen Chat, die App zaehlt
   dockPrefs.mod ??= s.prefs.mod;
   for (const k of DOCK_LOOK) dockPrefs[k] ??= s.prefs[k];
   dockPrefs.anim ??= !lessMotion.matches;
@@ -1198,14 +1250,21 @@ let streamOpts = {}, lastStatus = null;
 function readStream() {
   const q = new URLSearchParams(location.search), on = (k) => q.get(k) === "1", hex = (k, or) => /^[0-9a-f]{6}$/i.test(q.get(k)) ? "#" + q.get(k) : or;
   const num = (k, or, low, high) => q.get(k) ? Math.min(high, Math.max(low, +q.get(k) || 0)) : or;
-  streamOpts = { streamer: q.get("streamer") || "", events: on("events"), insults: q.get("insults") !== "0", commands: on("commands"), fade: num("fade", 0, 0, 3600), demo: on("demo"),
+  streamOpts = { streamer: q.get("streamer") || "", events: on("events"), insults: q.get("insults") !== "0", commands: on("commands"), fade: num("fade", 0, 0, 3600), gap: num("gap", 0, 0, 80), demo: on("demo"),
     users: listOf(q.get("users") || "").map((x) => x.replace(/^@/, "")),
-    mode: q.get("mode") || "sum", word: q.get("word") || "", short: on("short"), idle: on("idle"), only: PLATFORMS.filter((p) => on(p)) };
+    mode: q.get("mode") || "sum", word: q.get("word") || "", short: on("short"), idle: on("idle"), numbers: on("numbers"), percent: on("percent"), votes: on("votes"), clock: on("clock"), hint: on("hint"), hold: num("hold", 15, 0, 300), only: PLATFORMS.filter((p) => on(p)) };
   // Nichts von dem, was nur fuer Mods gedacht ist: keine Markierungen, keine Warnungen
   Object.assign(dockPrefs, { mod: false, theme: "dark", accent: "#a970ff", zebra: false, frost: 0, tint: 100, name_colors: on("names"), font: num("size", 24, 8, 100),
     anim: on("anim"), anim_off: "mod", anim_speed: "normal", words: "", people: "", mentions: false, insults: false, hover: false, stats: false, stream: false, ram: 0 });
+  if (q.has("badgelook")) dockPrefs.badge_icons = q.get("badgelook") === "icons"; else delete dockPrefs.badge_icons; // aelteres Plugin: wie in der App
   for (const k of ["icons", "time", "badges", "outline"]) document.body.classList.toggle("no-" + k, !on(k));
+  const font = (q.get("font") || "").replace(/["\\\n]/g, "").slice(0, 80);
+  document.body.style.fontFamily = font ? `"${font}", "Segoe UI", system-ui, sans-serif` : "";
+  // Fehlt bold (aelteres Plugin), bleibt die Zuschauerzahl fett und der Chat normal
+  for (const k of ["bold", "italic", "underline", "upper"]) document.body.classList.toggle("f-" + k, k === "bold" && !q.has(k) ? COUNTER || BALLOT : on(k));
+  for (const [k, value] of [["letters", num("letters", 0, -5, 30) + "px"], ["lines", num("lines", 140, 90, 300) / 100], ["gap", streamOpts.gap + "px"]]) document.body.style.setProperty("--" + k, value);
   document.body.style.setProperty("--ink", hex("color", "#ffffff"));
+  document.body.style.setProperty("--bar", hex("bar", "#a970ff"));
   document.body.style.setProperty("--back", hex("back", "#000000") + Math.round(num("opacity", 0, 0, 100) * 2.55).toString(16).padStart(2, "0"));
 }
 // Ein Text mit Sternchen statt Beleidigungen. Erst jedes Wort fuer sich, dann Ausdruecke aus mehreren Woertern und
@@ -1244,7 +1303,7 @@ async function needInsults() {
   all.forEach(push);
 }
 function forStream(m) {
-  if (COUNTER) return false;
+  if (COUNTER || BALLOT) return false;
   if (m.system && !m.event || m.event && m.system && !streamOpts.events) return false;
   if (streamOpts.commands && !m.system && /^!\S/.test(m.text)) return false;
   if (streamOpts.fade && !m.demo && Date.now() - m.time > streamOpts.fade * 1000) return false;
@@ -1288,13 +1347,54 @@ function showViewers() {
   const each = known.map(([p, n]) => el("span", { class: "one " + p }, logo(p), text(n)));
   viewersBox.replaceChildren(...(o.mode === "each" && each.length ? each : o.mode === "both" ? [total, ...each] : [total]), ...(o.word ? [el("span", { class: "word" }, o.word)] : []));
 }
+/* Quelle "Umfrage": zeigt, was die App oder das Dock gerade zaehlt. Der Server reicht den Stand weiter, siehe sharePoll. */
+const ballotBox = BALLOT && el("div", { id: "ballot" });
+let ballot = null, ballotTimer = 0; // { id, streamer, title, choices: [[Text, Stimmen]], end, done, over: seit wann beendet }
+async function followBallot() {
+  for (let since = -1;;) {
+    try {
+      const d = await api("/api/pollshow?since=" + since);
+      since = d.rev;
+      ballot = d.poll && { ...d.poll, over: d.poll.done ? Date.now() - d.age * 1000 : 0 };
+      showBallot();
+    } catch { since = -1; await wait(3000); }
+  }
+}
+function showBallot() {
+  const o = streamOpts, q = new URLSearchParams(location.search);
+  const mine = ballot && (!o.streamer || !ballot.streamer || ballot.streamer === o.streamer);
+  const b = o.demo ? { id: "demo", title: tr("Welches Spiel als Nächstes?"), choices: [["Minecraft", 128], ["Mario Kart", 74], ["GeoGuessr", 41]], end: Date.now() + 83000, done: false } : mine ? ballot : null;
+  const left = b && !b.done && b.end ? Math.max(0, Math.ceil((b.end - Date.now()) / 1000)) : 0;
+  clearTimeout(ballotTimer);
+  const gone = !b || b.done && Date.now() - b.over >= o.hold * 1000;
+  if (!gone) ballotTimer = setTimeout(showBallot, b.done ? Math.max(200, b.over + o.hold * 1000 - Date.now()) : 1000);
+  ballotBox.className = "at-" + (/^(top|center|bottom)$/.exec(q.get("align"))?.[0] || "top") + (gone ? " gone" : "") + (dockPrefs.anim ? " glide" : "");
+  if (gone) return;
+  const sum = b.choices.reduce((all, [, n]) => all + n, 0), most = Math.max(...b.choices.map(([, n]) => n));
+  if (ballotBox.dataset.id !== String(b.id)) {
+    ballotBox.dataset.id = b.id;
+    ballotBox.replaceChildren(el("h1", {}, b.title), el("ol", {}, ...b.choices.map(([text], i) => el("li", {}, el("i"), el("b", {}, String(i + 1)), el("span", {}, text), el("em")))), el("p"));
+  }
+  [...ballotBox.querySelectorAll("li")].forEach((row, i) => {
+    const n = b.choices[i][1], part = sum ? n / sum : 0;
+    row.classList.toggle("top", sum > 0 && n === most);
+    row.querySelector("b").hidden = !o.numbers;
+    row.querySelector("i").style.width = part * 100 + "%";
+    row.querySelector("em").textContent = [o.percent && Math.round(part * 100) + " %", o.votes && (o.percent ? `(${n})` : n)].filter((x) => x !== false).join(" ");
+  });
+  ballotBox.classList.toggle("done", !!b.done);
+  const info = [b.done ? tr("Ergebnis") : o.clock && b.end ? `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}` : "", o.votes && (sum === 1 ? tr("1 Stimme") : tr("{0} Stimmen", sum)), o.hint && !b.done && tr("Schreib die Nummer in den Chat!")].filter(Boolean);
+  ballotBox.querySelector("p").textContent = info.join(" · ");
+  ballotBox.querySelector("p").hidden = !info.length;
+}
 function showSamples() {
   if (COUNTER) return showViewers();
+  if (BALLOT) return showBallot();
   for (const m of messages.filter((x) => x.demo)) takeOut(m);
   held = held.filter((m) => !m.demo);
   if (!streamOpts.demo) return;
   const say = (platform, name, color, text, more) => push({ room: { platform }, demo: true, id: "", userId: "", name, color, badges: [], time: Date.now(), text, parts: [text], ...more });
-  say("twitch", "LunaFlux", "#ff7ac6", tr("Hallo zusammen, endlich live!"), { badges: ["Sub"] });
+  say("twitch", "LunaFlux", "#ff7ac6", tr("Hallo zusammen, endlich live!"), { badges: [{ set: "subscriber/0", t: "Sub" }] });
   say("kick", "ModMax", "#53fc18", tr("Willkommen im Stream"), { badges: ["Mod"] });
   say("youtube", "Tim K.", "", tr("So sieht der Chat im Stream aus."));
   push({ room: { platform: "twitch" }, demo: true, system: true, name: "", time: Date.now(), text: tr("PixelPia hat abonniert"), ...subs(1) });
@@ -1309,7 +1409,7 @@ function changeStream() {
     m.node.querySelector(".body").replaceChildren(...withEmotes(m.parts));
     m.node.querySelector(".name").textContent = m.name;
   }
-  if (streamOpts.insults && !COUNTER) needInsults(); else { const all = held; held = []; all.forEach(push); }
+  if (streamOpts.insults && !COUNTER && !BALLOT) needInsults(); else { const all = held; held = []; all.forEach(push); }
   showSamples();
   if (lastStatus) applyState(lastStatus);
   follow();
@@ -1317,7 +1417,7 @@ function changeStream() {
 if (STREAM) {
   MAX.fill(80); HARD_MAX.fill(120); // mehr passt nicht ins Bild
   readStream();
-  if (COUNTER) document.body.prepend(viewersBox); else if (streamOpts.insults) needInsults();
+  if (COUNTER) document.body.prepend(viewersBox); else if (BALLOT) { document.body.prepend(ballotBox); followBallot(); } else if (streamOpts.insults) needInsults();
   addEventListener("multichat", (e) => { history.replaceState(null, "", "?obs=" + e.detail.query); changeStream(); });
 }
 const searchbar = document.querySelector(".searchbar");
@@ -1832,9 +1932,20 @@ const pollCounts = () => poll.choices.map((_, i) => [...poll.votes.values()].fil
 function tickPoll() {
   if (!poll || poll.done) return clearInterval(pollTimer);
   if (poll.end && Date.now() >= poll.end) endPoll(); else showPollTime();
+  if (Date.now() - sharedAt > 15000) sharePoll();
 }
 function endPoll() { poll.done = true; clearInterval(pollTimer); showPoll(); }
 function closePoll() { poll = null; clearInterval(pollTimer); showPoll(); }
+// Gibt den Stand an die Quelle "MultiChat Umfrage" in OBS weiter, hoechstens dreimal in der Sekunde. Solange sie laeuft,
+// auch ohne neue Stimme alle 15 Sekunden: Bleibt das aus, weiss der Server, dass dieses Fenster zu ist.
+let shareTimer = 0, shareSoon = false, shared = false, sharedAt = 0;
+function sharePoll() {
+  if (STREAM || !poll && !shared) return;
+  if (shareTimer) { shareSoon = true; return; }
+  shared = !!poll; sharedAt = Date.now();
+  api("/api/pollshow", { poll: poll && { id: String(poll.since), streamer: String(state.active ?? ""), title: poll.title, choices: poll.choices.map((c, i) => [c, pollCounts()[i]]), end: poll.end, done: poll.done } }).catch(() => {});
+  shareTimer = setTimeout(() => { shareTimer = 0; if (shareSoon) { shareSoon = false; sharePoll(); } }, 330);
+}
 function showPollTime() {
   const left = Math.max(0, Math.ceil((poll.end - Date.now()) / 1000)), n = poll.votes.size;
   $("poll-info").textContent = [poll.done ? tr("beendet") : poll.end ? `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}` : tr("läuft"),
@@ -1842,6 +1953,7 @@ function showPollTime() {
 }
 function showPoll() {
   const box = $("poll");
+  sharePoll();
   if (!poll) { box.hidden = true; delete box.dataset.id; return; }
   if (box.dataset.id !== String(poll.since)) { // neue Umfrage, danach aendern sich nur noch Zahlen und Balken
     box.dataset.id = poll.since;
@@ -2105,7 +2217,7 @@ function onTwitch(line, ws, room) {
       if (t["room-id"]) {
         const fresh = room.id !== t["room-id"];
         setRoom(room, { id: t["room-id"], live: true });
-        if (fresh) { checkMod(room); loadEmotes(); }
+        if (fresh) { checkMod(room); loadEmotes(); loadBadges(room); }
       }
       if (t.slow !== undefined) room.modes.slow = +t.slow > 0;
       if (t["followers-only"] !== undefined) room.modes.followers = +t["followers-only"] >= 0;
@@ -2115,9 +2227,8 @@ function onTwitch(line, ws, room) {
     case "PRIVMSG": {
       let text = m.text, emotes = t.emotes;
       const me = /^\x01ACTION (.*)\x01$/.exec(text); if (me) text = me[1];
-      const badges = [...new Set((t.badges || "").split(",").map((b) => TWITCH_BADGES[b.split("/")[0]]).filter(Boolean))];
+      const badges = (t.badges || "").split(",").filter(Boolean).map((set) => ({ set, t: TWITCH_BADGES[set.split("/")[0]] || "" }));
       if (t["first-msg"] === "1") badges.push(tr("Erste Nachricht"));
-      if (t["source-room-id"] && t["source-room-id"] !== t["room-id"]) badges.push("Shared Chat");
       let parts = twitchParts(text, emotes);
       if (+t.bits > 0) { parts = withoutCheers(parts, +t.bits); text = parts.map((p) => p.alt ?? p).join("").trim(); }
       push({ room, id: t.id, userId: t["user-id"], name: t["display-name"] || m.prefix.split("!")[0],
@@ -2175,6 +2286,11 @@ function kickParts(text) {
 }
 const plainKick = (t) => String(t || "").replace(/\[emote:\d+:([^\]]*)\]/g, "$1");
 const KICK_BADGES = { broadcaster: "Streamer", moderator: "Mod", vip: "VIP", subscriber: "Sub", founder: "Sub", og: "OG" };
+function kickBadges(identity) {
+  const pic = (b) => /^https:\/\/ext\.cdn\.kick\.com\//.test(b.image_url) ? b.image_url : "";
+  return [...(identity?.badges || []).map((b) => ({ t: KICK_BADGES[b.type] || "", tip: b.text, kind: b.type === "verified" ? "ok" : "", months: b.type === "subscriber" ? +b.count || 1 : 0 })),
+    ...(identity?.badges_v2 || []).filter((b) => b.selected !== false).map((b) => ({ t: KICK_BADGES[b.name] || "", img: pic(b), tip: b.metadata?.level ? tr("Level {0}", b.metadata.level) : b.name }))];
+}
 function onKick(raw, ws, info, room) {
   const e = JSON.parse(raw), d = typeof e.data === "string" ? JSON.parse(e.data || "{}") : e.data || {};
   const user = (u) => ({ room, platform: "kick", userId: String(u.id), name: u.username });
@@ -2193,7 +2309,7 @@ function onKick(raw, ws, info, room) {
     case "ChatMessageEvent": {
       const s = d.sender || {}, o = d.metadata?.original_message, os = d.metadata?.original_sender;
       push({ ...user(s), id: d.id, color: s.identity?.color, text: plainKick(d.content), parts: kickParts(String(d.content || "")),
-        badges: [...new Set([...(s.identity?.badges || []), ...(s.identity?.badges_v2 || [])].map((b) => KICK_BADGES[b.type || b.name]).filter(Boolean))],
+        badges: kickBadges(s.identity),
         time: Date.parse(d.created_at) || Date.now(), to: d.type === "reply" && os ? os.username : "", quote: d.type === "reply" && os ? `${os.username}: ${plainKick(o?.content)}` : "" });
       break;
     }
@@ -2229,7 +2345,7 @@ async function startKick(room) {
   try {
     const info = await api("/api/kick/channel?slug=" + encodeURIComponent(room.name));
     if (room.closed) return;
-    setRoom(room, { id: info.id });
+    setRoom(room, { id: info.id }); room.subs = info.subs;
     if (!rooms.twitch) loadEmotes(); // 7TV kennt auch reine Kick-Kanaele
     room.stop = connect(room, info.socket, () => {}, (data, ws) => onKick(data, ws, info, room));
   } catch (e) {
@@ -2605,7 +2721,7 @@ function channelName(value, platform) {
 }
 
 function applyState(next) {
-  const old = state, wasStream = prefs.stream, hadEmotes = Object.values(EXTRA).map((k) => prefs[k]).join(), marks = marksOf(), muted = JSON.stringify(prefs.muted);
+  const old = state, wasStream = prefs.stream, icons = prefs.badge_icons, hadEmotes = Object.values(EXTRA).map((k) => prefs[k]).join(), marks = marksOf(), muted = JSON.stringify(prefs.muted);
   state = next = dockView(next);
   Object.assign(prefs, next.prefs, DOCK ? dockPrefs : {});
   prefs.anim ??= !lessMotion.matches;
@@ -2625,6 +2741,8 @@ function applyState(next) {
   syncRooms(old, next); showDots();
   if (JSON.stringify(old.streamers) !== JSON.stringify(next.streamers) || old.users.twitch !== next.users.twitch) loadLive();
   if (hadEmotes !== Object.values(EXTRA).map((k) => prefs[k]).join()) loadEmotes();
+  if (icons !== prefs.badge_icons) redrawBadges();
+  if (icons !== prefs.badge_icons || old.users.twitch !== next.users.twitch) loadBadges();
   if (muted !== JSON.stringify(prefs.muted) || !old.setup.kick_redirect) showMuted();
   if (prefs.insults) loadInsults();
   newLimit();
@@ -2664,10 +2782,14 @@ function previewDesign() {
 function showSwatch(color) { for (const b of document.querySelectorAll(".swatch")) { b.classList.toggle("on", b.dataset.color === color); b.setAttribute("aria-pressed", b.dataset.color === color); } }
 // Regler und Farbwaehler melden sich viel oefter, als ein Bild gezeichnet wird. Sonst staut sich alles, und die Vorschau hinkt hinterher.
 let previewRun = 0;
-document.querySelector("[data-panel=design]").addEventListener("input", (e) => {
-  if (e.target === f.accent) return dragAccent();
+document.querySelector("[data-panel=chat]").addEventListener("input", (e) => { if (["font", "name_colors", "zebra"].includes(e.target.name)) previewSoon(); });
+function previewSoon() {
   cancelAnimationFrame(previewRun);
   previewRun = requestAnimationFrame(previewDesign);
+}
+document.querySelector("[data-panel=design]").addEventListener("input", (e) => {
+  if (e.target === f.accent) return dragAccent();
+  previewSoon();
 });
 // Beim Ziehen im Farbwaehler faerbt sich erst alles ausser dem Chat: Mit seinen vielen Zeilen kostet er am meisten. Er folgt, sobald die Maus kurz ruht.
 let accentRun = 0, accentTimer = 0;
@@ -2692,11 +2814,115 @@ function showTab(name) {
   document.querySelector(".set-body").scrollTop = 0;
   if (name === "obs") obsCall("/api/obs");
   if (name === "backup") showBackup();
+  if (name === "general") showPlace();
   $("ram-now").textContent = "";
   if (name === "general") api("/api/memory").then((d) => { $("ram-now").textContent = tr("Gerade braucht MultiChat {0} MB, Video und Emotes mitgerechnet.", d.mb); }).catch(() => {});
   if (name === "animation") { showAnimForm(); playDemo(); }
 }
-for (const b of document.querySelectorAll("[data-tab]")) b.onclick = () => showTab(b.dataset.tab);
+/* Speicherort: MultiChat zieht mit seinen Daten selbst um, siehe move() in installer.py */
+let newPlace = "";
+async function showPlace() {
+  $("place-ask").hidden = true; $("place-pick").disabled = true;
+  if (DOCK || state.system !== "win32") return;
+  try {
+    const d = await api("/api/location");
+    $("place-path").textContent = d.folder; $("place-pick").disabled = !d.movable;
+  } catch (e) { $("place-path").textContent = e.message; }
+}
+$("place-pick").onclick = async () => {
+  try {
+    const { folder } = await api("/api/location/pick", {});
+    if (!folder) return;
+    newPlace = folder;
+    $("place-text").textContent = tr("MultiChat nach {0} verschieben? Es startet dabei einmal neu, Einstellungen und Anmeldungen kommen mit.", folder);
+    $("place-ask").hidden = false; $("place-move").focus();
+  } catch (e) { alertIn(e.message); }
+};
+$("place-no").onclick = () => { $("place-ask").hidden = true; };
+$("place-move").onclick = async () => {
+  $("place-move").disabled = true;
+  try { await api("/api/location/move", { folder: newPlace }); $("place-text").textContent = tr("MultiChat zieht um und startet gleich neu …"); }
+  catch (e) { alertIn(e.message); $("place-move").disabled = false; }
+};
+/* Suche in den Einstellungen: Was es gibt, steht in der Seite selbst. Hier nur Woerter, die dort nicht vorkommen, nach denen man aber sucht. */
+const ALSO = { font: "schrift text font size gross klein", theme: "farbe farben dark mode light aussehen theme skin", accent: "farbe color bunt", lang: "sprache language englisch deutsch english german",
+  ram: "speicher ram mb memory", stats: "cpu ram leistung performance fps", profile: "leistung performance ruckelt laggy langsam schnell", tray: "taskleiste symbol icon hintergrund background", on_close: "x beenden schliessen minimieren close quit",
+  badge_icons: "abzeichen badge icons mod sub vip symbole", hover: "stoppen pause anhalten scrollen scroll", people: "markieren highlight freund user name", words: "markieren highlight woerter keyword", mentions: "ping erwaehnung antwort reply",
+  name_colors: "farbe bunt namen color", zebra: "streifen hintergrund stripes", insults: "beleidigung schimpfwort filter mod toxic", side: "sidebar leiste protokoll", side_pos: "sidebar leiste position", chat_pos: "position layout anordnung",
+  emote_anim: "gif animiert animated", suggest: "vorschlag autocomplete tab", bttv: "emotes betterttv ffz 7tv", anim: "bewegung animation motion", anim_speed: "schnell langsam speed", "place-pick": "ordner pfad verschieben umziehen speicherort folder path move",
+  "check-update": "version neu aktualisieren update", "backup-save": "sichern export speichern save", "backup-open": "import laden wiederherstellen restore", "tour-again": "hilfe anleitung help", "obs-install": "plugin dock overlay stream quelle", "add-streamer": "kanal channel hinzufuegen neu" };
+const searchable = (t) => plain(t).replace(/\s+/g, " ").trim();
+function findSettings(query) {
+  const asked = searchable(query).split(" ").filter(Boolean), hits = [];
+  if (!asked.length) return hits;
+  for (const panel of document.querySelectorAll("[data-panel]")) {
+    const tab = document.querySelector(`.set-nav [data-tab=${panel.dataset.panel}]`);
+    if (getComputedStyle(tab).display === "none") continue;
+    const where = tab.textContent.trim(), seen = new Set();
+    const usable = (n) => { for (; n !== panel; n = n.parentElement) if (getComputedStyle(n).display === "none") return false; return true; };
+    for (const n of [tab, ...panel.querySelectorAll("legend, label, button[id], summary, dt, .checks > b")]) {
+      if (n !== tab && (n.closest("#streamer-list, .shots, .login, #muted") || !usable(n))) continue;
+      const input = n.matches("label") ? n.querySelector("input, select") : n, small = [...n.querySelectorAll("small")].map((x) => x.textContent).join(" ");
+      const copy = n.cloneNode(true);
+      for (const x of copy.querySelectorAll("small, select, option, output, .dot")) x.remove();
+      const title = copy.textContent.replace(/\s+/g, " ").trim(), name = searchable(title);
+      if (!title || seen.has(name)) continue;
+      const about = n.matches("dt") ? n.nextElementSibling.textContent : "", choices = [...n.querySelectorAll("option")].map((x) => x.textContent).join(" ");
+      // Die Kacheln der Designs findet nur ihr eigener Name, "dark mode" fuehrt zur Ueberschrift darueber
+      const key = n.matches("legend") && n.parentElement.querySelector(".themes") ? "theme" : input?.type === "radio" ? "" : input?.name || n.id;
+      const all = " " + searchable([title, small, about, choices, ALSO[key] || "", n === tab ? "" : where].join(" "));
+      if (!asked.every((w) => all.includes(w.length < 3 ? " " + w : w))) continue; // "xp" soll nicht "export" finden
+      seen.add(name);
+      hits.push({ title, where, tab: panel.dataset.panel, node: n === tab ? panel.querySelector("h2") : n, rank: asked.every((w) => (" " + name).includes(" " + w)) ? 0 : asked.every((w) => name.includes(w)) ? 1 : 2 });
+    }
+  }
+  return hits.sort((a, b) => a.rank - b.rank).slice(0, 14);
+}
+function goToSetting(hit) {
+  $("set-search").value = ""; showFound();
+  showTab(hit.tab); setMenu(false);
+  hit.node.closest("details")?.setAttribute("open", "");
+  const spot = hit.node.closest(".option") || hit.node;
+  spot.scrollIntoView({ block: "center" });
+  spot.classList.remove("found"); void spot.offsetWidth; spot.classList.add("found");
+  setTimeout(() => spot.classList.remove("found"), 2200);
+  (hit.node.matches("button") ? hit.node : hit.node.querySelector?.("input, select"))?.focus({ preventScroll: true });
+}
+function showFound() {
+  $("set-nav").classList.remove("searching"); // sonst gaelten die versteckten Kategorien als nicht vorhanden
+  const text = $("set-search").value.trim(), hits = findSettings(text);
+  $("set-nav").classList.toggle("searching", !!text);
+  $("set-found").hidden = !text;
+  $("set-found").replaceChildren(...hits.map((h) => el("button", { type: "button", onclick: () => goToSetting(h) }, h.title, ...(h.title === h.where ? [] : [el("small", {}, h.where)]))),
+    ...(text && !hits.length ? [el("p", {}, tr("Nichts gefunden. Versuch ein anderes Wort."))] : []));
+}
+$("set-search").oninput = showFound;
+$("set-search").onkeydown = (e) => {
+  const list = [...$("set-found").querySelectorAll("button")];
+  if (e.key === "Enter") { e.preventDefault(); list[0]?.click(); }
+  else if (e.key === "ArrowDown" && list.length) { e.preventDefault(); list[0].focus(); }
+  else if (e.key === "Escape" && e.target.value) { e.preventDefault(); e.stopPropagation(); e.target.value = ""; showFound(); }
+};
+$("set-found").onkeydown = (e) => {
+  const step = { ArrowDown: 1, ArrowUp: -1 }[e.key], list = [...$("set-found").querySelectorAll("button")], at = list.indexOf(e.target);
+  if (step) { e.preventDefault(); (list[at + step] || (step < 0 ? $("set-search") : null))?.focus(); }
+};
+$("setup").addEventListener("keydown", (e) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "f") { e.preventDefault(); if (stacked.matches) setMenu(true); $("set-search").focus(); $("set-search").select(); } });
+// Im schmalen Fenster liegen die Kategorien hinter dem Menue-Symbol, im breiten stehen sie immer da
+const setMenuOpen = () => form.classList.contains("menu");
+function setMenu(open) {
+  if (setMenuOpen() === open) return;
+  form.classList.toggle("menu", open);
+  $("set-menu").setAttribute("aria-expanded", open);
+  $("set-shade").hidden = !open;
+  document.querySelector(".set-body").inert = open;
+  if (open) $("set-nav").querySelector("[aria-current=true]").focus(); else $("set-menu").focus();
+}
+$("set-menu").onclick = () => setMenu(!setMenuOpen());
+$("set-shade").onclick = () => setMenu(false);
+$("setup").addEventListener("close", () => setMenu(false));
+stacked.addEventListener("change", () => setMenu(false));
+for (const b of document.querySelectorAll("[data-tab]")) b.onclick = () => { showTab(b.dataset.tab); setMenu(false); };
 /* Tab "Animation": ein Schalter je Animation und eine kleine Vorfuehrung */
 $("anim-list").append(...ANIMS.map(([name, title, text]) => el("label", { class: "check" },
   el("input", { type: "checkbox", name: "move_" + name }), el("span", {}, title, el("small", {}, text)))));
@@ -2886,10 +3112,69 @@ function addStreamer() {
   $("streamer-list").lastElementChild.querySelector("input").focus();
 }
 $("add-streamer").onclick = addStreamer;
+/* Kleine Bilder neben den Optionen: so sieht es aus, wenn man sie an- oder ausmacht. Gezeichnet aus denselben Farben wie der Chat,
+   darum passen sie zu jedem Design. Ein Klick auf ein Bild waehlt es aus. Fuer Tastatur und Vorlesen gibt es das Feld darueber. */
+const OFF = tr("Aus"), ON = tr("An");
+const pic = (cls, ...kids) => el("i", { class: "p-" + cls }, ...kids);
+const says = (name, color, ...kids) => { const n = el("b", {}, name); n.style.color = color; return pic("line", n, " ", ...kids); };
+const mia = (...kids) => says("mia", "var(--shot-a)", ...kids), leo = (...kids) => says("leo", "var(--shot-b)", ...kids), kai = (...kids) => says("kai", "var(--shot-c)", ...kids);
+const marked = (kind, row) => { row.classList.add("p-" + kind); return row; };
+const boxes = (cls) => pic("app " + cls, pic("video", "▶"), pic("rows", pic("bar"), pic("bar"), pic("bar")), pic("side"));
+const bubble = (t) => pic("chip", t);
+const drawn = (kind) => badgeDrawing(kind, "");
+const SHOTS = {
+  badge_icons: [["", tr("Als Text"), () => [says("", "", pic("chip mod", "Mod"), el("b", {}, "mia"), " Hi"), says("", "", bubble("Sub"), bubble("VIP"), el("b", {}, "leo"), " Hey")]],
+    ["1", tr("Als Symbole"), () => [says("", "", drawn("mod"), el("b", {}, "mia"), " Hi"), says("", "", drawn("sub"), drawn("vip"), el("b", {}, "leo"), " Hey")]]],
+  people: [[null, "", () => [leo("Hi"), marked("person", mia(tr("Hallo zusammen"))), kai("gg")]]],
+  words: [[null, "", () => [leo("Hi"), marked("hit", mia(tr("Hallo zusammen"))), kai("gg")]]],
+  mentions: [[false, OFF, () => [leo("Hi"), mia("@", tr("Du"), " gg")]], [true, ON, () => [leo("Hi"), marked("me", mia(pic("me-chip", tr("@ Für dich")), " @", tr("Du")))]]],
+  insults: [[false, OFF, () => [mia("Hi"), leo(tr("du"), " ***")]], [true, ON, () => [mia("Hi"), pic("line", pic("warn", "⚠ " + tr("Enthält Beleidigung")), "***")]]],
+  insults_tr: [[false, OFF, () => [pic("line", pic("warn", "⚠"), " ***")]], [true, ON, () => [pic("line", pic("warn", "⚠ (", tr("Türkisch: Idiot"), ")"), " ***")]]],
+  bttv: [[null, OFF, () => [mia(tr("haha"), " LULW"), leo("catJAM EZ")]], [null, ON, () => [mia(tr("haha"), " 😂"), leo("🐱 😎")]]], // steht fuer alle drei Anbieter
+  emote_anim: [[false, tr("Aus, stehen still"), () => [mia(pic("face", "😂"), pic("face", "🐱")), leo(pic("face", "😎"))]], [true, tr("An, bewegen sich"), () => [mia(pic("face move", "😂"), pic("face move", "🐱")), leo(pic("face move", "😎"))]]],
+  suggest: [[false, OFF, () => [pic("type", "ke|")]], [true, ON, () => [pic("pop", "😂 KEKW", el("br"), "😅 KEKWait"), pic("type", "ke|")]]],
+  hover: [[false, tr("Aus, läuft weiter"), () => [mia("Hi"), leo("Hey"), kai("gg"), pic("mouse"), pic("run", "↑")]], [true, tr("An, steht still"), () => [mia("Hi"), leo("Hey"), kai("gg"), pic("mouse"), pic("stop", tr("3 neue Nachrichten"))]]],
+  stats: [[false, OFF, () => [pic("top", logo("twitch"), logo("kick")), mia("Hi")]], [true, ON, () => [pic("top", logo("twitch"), logo("kick"), pic("stat", "3 %"), pic("stat", "210 MB"), pic("stat", "12/s")), mia("Hi")]]],
+  tray: [[false, OFF, () => [pic("task", "12:00")]], [true, ON, () => [pic("task", pic("app-logo", el("b"), el("b"), el("b")), "12:00")]]],
+  name_colors: [[false, OFF, () => [says("mia", "", "Hi"), says("leo", "", "Hey"), says("kai", "", "gg")]], [true, ON, () => [mia("Hi"), leo("Hey"), kai("gg")]]],
+  zebra: [[false, OFF, () => [mia("Hi"), leo("Hey"), kai("gg")]], [true, ON, () => [mia("Hi"), marked("alt", leo("Hey")), kai("gg")]]],
+  chat_pos: [["bottom", tr("Unten"), () => [boxes("chat-bottom")]], ["right", tr("Rechts"), () => [boxes("chat-right")]], ["left", tr("Links"), () => [boxes("chat-left")]]],
+  side: [[false, OFF, () => [boxes("chat-bottom")]], [true, ON, () => [boxes("chat-bottom side-right")]]],
+  side_pos: [["right", tr("Rechts"), () => [boxes("chat-bottom side-right")]], ["left", tr("Links"), () => [boxes("chat-bottom side-left")]], ["bottom", tr("Unten"), () => [boxes("chat-bottom side-bottom")]], ["top", tr("Oben"), () => [boxes("chat-bottom side-top")]]],
+};
+const valueOf = (input) => input.type === "checkbox" ? input.checked : input.value;
+for (const [name, states] of Object.entries(SHOTS)) {
+  const input = f[name], label = input.closest(".checks") || input.closest("label"), box = el("div", { class: "shots", "aria-hidden": "true" });
+  for (const c of ["win-only", "linux-only", "app-only", "dock-only", "needs-tray"]) box.classList.toggle(c, label.classList.contains(c));
+  box.dataset.shots = name;
+  for (const [value, text, draw] of states) {
+    const image = el("span", { class: "shot-pic" }, ...draw());
+    if (value === null) { box.append(el("div", { class: "shot" }, image, ...(text ? [el("span", {}, text)] : []))); continue; } // nur ein Beispiel, nichts auszuwaehlen
+    const b = el("button", { type: "button", class: "shot", tabIndex: -1, onclick: () => {
+      if (valueOf(input) === value) return;
+      if (input.type === "checkbox") return input.click();
+      input.value = value;
+      for (const kind of ["input", "change"]) input.dispatchEvent(new Event(kind, { bubbles: true }));
+    } }, image, el("span", {}, text));
+    b.value = String(value);
+    box.append(b);
+  }
+  const option = el("div", { class: "option" }); // Option links, Bilder rechts daneben
+  for (const c of box.classList) if (c !== "shots") option.classList.add(c);
+  label.replaceWith(option);
+  option.append(label, box);
+}
+function showShots() {
+  for (const box of document.querySelectorAll(".shots")) {
+    const input = f[box.dataset.shots], now = String(valueOf(input));
+    for (const b of box.querySelectorAll("button")) { b.classList.toggle("on", b.value === now); b.disabled = input.disabled; }
+  }
+}
+for (const kind of ["input", "change"]) form.addEventListener(kind, showShots);
 function openSetup(tab = "channels") {
   draft = structuredClone(state.streamers); showDraft();
   showPrivate();
-  f.lang.value = LANG; f.hover.checked = prefs.hover; f.emote_anim.checked = prefs.emote_anim; f.ram.value = prefs.ram || ""; f.stats.checked = prefs.stats; f.profile.value = prefs.profile || "custom"; showProfileText(); f.mentions.checked = prefs.mentions; f.insults.checked = prefs.insults; f.insults_tr.checked = prefs.insults_tr; f.insults_tr.disabled = !prefs.insults; f.suggest.checked = prefs.suggest; for (const k of Object.values(EXTRA)) f[k].checked = prefs[k]; f.side.checked = !prefs.side_hidden; f.chat_pos.value = prefs.chat_pos; f.side_pos.value = prefs.side_pos; f.on_close.value = prefs.on_close; f.tray.checked = prefs.tray; f.on_close.disabled = !prefs.tray;
+  f.lang.value = LANG; f.hover.checked = prefs.hover; f.emote_anim.checked = prefs.emote_anim; f.badge_icons.value = prefs.badge_icons ? "1" : ""; f.ram.value = prefs.ram || ""; f.stats.checked = prefs.stats; f.profile.value = prefs.profile || "custom"; showProfileText(); f.mentions.checked = prefs.mentions; f.insults.checked = prefs.insults; f.insults_tr.checked = prefs.insults_tr; f.insults_tr.disabled = !prefs.insults; f.suggest.checked = prefs.suggest; for (const k of Object.values(EXTRA)) f[k].checked = prefs[k]; f.side.checked = !prefs.side_hidden; f.chat_pos.value = prefs.chat_pos; f.side_pos.value = prefs.side_pos; f.on_close.value = prefs.on_close; f.tray.checked = prefs.tray; f.on_close.disabled = !prefs.tray;
   f.theme.value = prefs.theme; f.accent.value = prefs.accent; f.name_colors.checked = prefs.name_colors; f.zebra.checked = prefs.zebra;
   f.anim.checked = prefs.anim;
   for (const [n] of ANIMS) f["move_" + n].checked = !prefs.anim_off.split(",").includes(n);
@@ -2902,13 +3187,14 @@ function openSetup(tab = "channels") {
   $("version").textContent = `Version ${state.version}`;
   $("setup-msg").textContent = "";
   for (const p of WRITE) document.querySelector(`[data-panel=${p}] details`).open = !state.users[p];
-  askSave(false);
+  $("set-search").value = ""; showFound();
+  askSave(false); showShots();
   showTab(tab);
   if (!$("setup").open) openDialog($("setup"));
 }
 async function saveSetup() {
   applyState(await sendConfig({
-    lang: f.lang.value, hover: f.hover.checked, emote_anim: f.emote_anim.checked, stats: f.stats.checked, ...(DOCK ? {} : { profile: f.profile.value }), ram: Math.round(+f.ram.value) || 0, mentions: f.mentions.checked, insults: f.insults.checked, insults_tr: f.insults_tr.checked, suggest: f.suggest.checked, ...Object.fromEntries(Object.values(EXTRA).map((k) => [k, f[k].checked])), side_hidden: !f.side.checked, chat_pos: f.chat_pos.value, ...(DOCK ? {} : { side_pos: f.side_pos.value }), on_close: f.on_close.value, tray: f.tray.checked, ...design(),
+    lang: f.lang.value, hover: f.hover.checked, emote_anim: f.emote_anim.checked, badge_icons: !!f.badge_icons.value, stats: f.stats.checked, ...(DOCK ? {} : { profile: f.profile.value }), ram: Math.round(+f.ram.value) || 0, mentions: f.mentions.checked, insults: f.insults.checked, insults_tr: f.insults_tr.checked, suggest: f.suggest.checked, ...Object.fromEntries(Object.values(EXTRA).map((k) => [k, f[k].checked])), side_hidden: !f.side.checked, chat_pos: f.chat_pos.value, ...(DOCK ? {} : { side_pos: f.side_pos.value }), on_close: f.on_close.value, tray: f.tray.checked, ...design(),
     streamers: cleanDraft(),
     ...Object.fromEntries(PRIVATE.filter((k) => !f[k].disabled).map((k) => [k, f[k].value])),
   }));
@@ -2933,7 +3219,7 @@ function closeSetup() {
 $("setup-close").onclick = closeSetup;
 f.insults.onchange = () => { f.insults_tr.disabled = !f.insults.checked; };
 f.tray.onchange = () => { f.on_close.disabled = !f.tray.checked; };
-$("setup").addEventListener("cancel", (e) => { e.preventDefault(); closeSetup(); });
+$("setup").addEventListener("cancel", (e) => { e.preventDefault(); if (setMenuOpen()) setMenu(false); else closeSetup(); });
 $("ask-no").onclick = () => $("setup").close();
 form.addEventListener("input", () => askSave(false));
 $("accents").addEventListener("click", () => askSave(false));

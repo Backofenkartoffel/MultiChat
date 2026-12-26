@@ -159,20 +159,27 @@
 <dialog id="setup" aria-labelledby="setup-title">
   <form id="setup-form" method="dialog" autocomplete="off">
     <div class="set-head">
+      <button type="button" id="set-menu" aria-label="Kategorien" title="Kategorien" aria-expanded="false" aria-controls="set-nav"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5.5h14M3 10h14M3 14.5h14"/></svg></button>
       <h1 id="setup-title">Einstellungen</h1>
       <button type="button" id="stream" aria-pressed="false" title="Blendet Konten, Zugangsdaten und gelöschte Nachrichten aus">Streaming-Modus: aus</button>
       <button type="button" id="setup-close" autofocus aria-label="Einstellungen schließen" title="Schließen">✕</button>
     </div>
 
-    <nav class="set-nav" aria-label="Abschnitte">
+    <div id="set-shade" hidden></div>
+    <nav class="set-nav" id="set-nav" aria-label="Abschnitte">
+      <input id="set-search" type="search" placeholder="Suchen" aria-label="Einstellungen durchsuchen" autocomplete="off" spellcheck="false">
+      <div id="set-found" role="status" hidden></div>
       <button type="button" data-tab="channels">Streamer</button>
-      <button type="button" data-tab="general">Allgemein</button>
+      <span>Ansicht</span>
       <button type="button" data-tab="chat">Chat</button>
       <button type="button" data-tab="design">Design</button>
       <button type="button" data-tab="animation">Animation</button>
+      <span>Anmelden</span>
       <button type="button" data-tab="twitch" class="twitch">Twitch <i class="dot"></i></button>
       <button type="button" data-tab="kick" class="kick">Kick <i class="dot"></i></button>
       <button type="button" data-tab="youtube" class="youtube">YouTube <i class="dot"></i></button>
+      <span>Programm</span>
+      <button type="button" data-tab="general">Allgemein</button>
       <button type="button" data-tab="obs" class="win-only">OBS</button>
       <button type="button" data-tab="backup">Backup</button>
       <button type="button" data-tab="updates">Updates</button>
@@ -195,7 +202,7 @@
         <fieldset><legend>Sprache / Language</legend>
           <label class="field">
             <select name="lang" aria-label="Sprache / Language"><option value="en">English</option><option value="de">Deutsch</option></select>
-            <small>Die Oberfläche lädt nach dem Speichern neu, der angezeigte Chat beginnt dabei von vorn.</small>
+            <small>Lädt nach dem Speichern neu, der Chat beginnt dabei von vorn.</small>
           </label>
         </fieldset>
         <fieldset><legend>Leistung</legend>
@@ -203,9 +210,11 @@
             <select name="profile"><option value="lowest">Sehr niedrig</option><option value="low">Niedrig</option><option value="medium">Mittel</option><option value="high">Hoch (empfohlen für moderne Geräte)</option><option value="custom">Benutzerdefiniert</option></select>
             <small id="profile-text"></small>
           </label>
-          <label class="check"><input type="checkbox" name="stats"><span>Auslastung oben anzeigen<small>Zeigt in der oberen Leiste, wie viel Prozessor und Arbeitsspeicher MultiChat braucht und wie viele Nachrichten pro Sekunde kommen.</small></span></label>
-          <label class="field">Arbeitsspeicher höchstens (MB)<input name="ram" type="number" min="300" max="64000" step="50" placeholder="Automatisch"><small>Leer lassen ist richtig für fast alle: MultiChat nimmt sich, was es braucht. Mit einem Wert versucht es, darunter zu bleiben, erst mit kürzerem Chatverlauf, dann mit Emotes als Standbild.</small><small><b>Richtwert: mindestens 400 MB ohne Video, mindestens 800 MB mit Video. Bei sehr großen Chats besser etwas mehr.</b></small></label>
+          <label class="check"><input type="checkbox" name="stats"><span>Auslastung oben anzeigen<small>Prozessor, Arbeitsspeicher und Nachrichten pro Sekunde.</small></span></label>
+          <details class="more"><summary>Arbeitsspeicher begrenzen</summary>
+          <label class="field">Arbeitsspeicher höchstens (MB)<input name="ram" type="number" min="300" max="64000" step="50" placeholder="Automatisch"><small>Leer ist für fast alle richtig. Mit einem Wert kürzt MultiChat erst den Verlauf, dann stehen Emotes still.</small><small><b>Mindestens 400 MB ohne Video, 800 MB mit Video.</b></small></label>
           <p class="hint" id="ram-now"></p>
+          </details>
         </fieldset>
         <fieldset class="needs-tray"><legend>Fenster</legend>
           <label class="check needs-tray"><input type="checkbox" name="tray"><span>Symbol neben der Uhr zeigen<small>Aus: Das X beendet MultiChat immer ganz.</small></span></label>
@@ -213,21 +222,45 @@
             <select name="on_close"><option value="ask">Nachfragen</option><option value="tray">Neben der Uhr weiterlaufen</option><option value="quit">Ganz beenden</option></select>
           </label>
         </fieldset>
+        <fieldset id="place" class="win-only app-only"><legend>Speicherort</legend>
+          <p id="place-path"></p>
+          <p class="row"><button type="button" id="place-pick">Ändern …</button></p>
+          <div id="place-ask" hidden><p id="place-text"></p><p class="row"><button type="button" class="primary" id="place-move">Jetzt umziehen</button> <button type="button" id="place-no">Abbrechen</button></p></div>
+          <p class="hint">Programm, Einstellungen und Anmeldungen. Beim Ändern zieht alles automatisch mit um.</p>
+        </fieldset>
         <fieldset><legend>Hilfe</legend>
           <button type="button" id="tour-again">Tour anzeigen</button>
         </fieldset>
       </section>
       <section data-panel="chat">
         <h2>Chat</h2>
-        <p class="hint">Was im Chat auffällt, was fehlt und welche Emotes du siehst.</p>
+        <p class="hint">Wie Nachrichten aussehen, was auffällt und welche Emotes du siehst.</p>
+        <fieldset><legend>Nachrichten</legend>
+          <p class="hint dock-only">Schriftgröße, Namen und Hinterlegen gelten nur für dieses Dock.</p>
+          <label class="slider"><span>Schriftgröße<small>Emotes und Logos wachsen mit. Normal ist 14.</small></span><input type="range" name="font" min="11" max="28"><output></output></label>
+          <div id="font-sample" aria-hidden="true"><b>pixelpia</b> So groß ist der Chat 😀</div>
+          <label class="check"><input type="checkbox" name="name_colors"><span>Farbige Namen</span></label>
+          <label class="check"><input type="checkbox" name="zebra"><span>Nachrichten abwechselnd hinterlegen</span></label>
+          <label class="field">Sub, Mod, VIP und Co.<select name="badge_icons"><option value="">Als Text</option><option value="1">Als Symbole</option></select><small>Symbole: Bilder der Plattform und Sub-Abzeichen des Streamers, bei Twitch nur mit Anmeldung.</small></label>
+          <label class="check"><input type="checkbox" name="hover"><span>Chat anhalten, solange die Maus darüber ist<small>So triffst du beim Moderieren die richtige Nachricht.</small></span></label>
+        </fieldset>
         <fieldset><legend>Hervorheben</legend>
-          <label class="field">Leute<input name="people" placeholder="z. B. ein Mod oder Freund"><small>Alle Nachrichten dieser Leute werden markiert. Mehrere Namen mit Komma trennen.</small></label>
+          <label class="field">Leute<input name="people" placeholder="z. B. ein Mod oder Freund"><small>Mehrere Namen mit Komma trennen.</small></label>
           <label class="field">Wörter<input name="words" placeholder="z. B. dein Name"><small>Mehrere Wörter mit Komma trennen.</small></label>
-          <label class="check"><input type="checkbox" name="mentions"><span>Antworten an dich und @Erwähnungen<small>Fällt auf, wenn dir jemand antwortet oder @ und deinen Namen schreibt. Dafür musst du angemeldet sein.</small></span></label>
+          <label class="check"><input type="checkbox" name="mentions"><span>Antworten an dich und @Erwähnungen<small>Dafür musst du angemeldet sein.</small></span></label>
+        </fieldset>
+        <fieldset><legend>Emotes</legend>
+          <div class="checks"><b>Emotes von</b>
+            <label class="check"><input type="checkbox" name="bttv"><span>BetterTTV</span></label>
+            <label class="check"><input type="checkbox" name="ffz"><span>FrankerFaceZ</span></label>
+            <label class="check"><input type="checkbox" name="seventv"><span>7TV</span></label>
+          </div>
+          <label class="check"><input type="checkbox" name="emote_anim"><span>Bewegte Emotes<small>Aus spart Leistung auf alten Rechnern.</small></span></label>
+          <label class="check"><input type="checkbox" name="suggest"><span>Emotes beim Tippen vorschlagen<small>Schon ab zwei Buchstaben, „ke“ zeigt zum Beispiel KEKW.</small></span></label>
         </fieldset>
         <fieldset><legend>Für Mods</legend>
-          <label class="check"><input type="checkbox" name="insults"><span>Beleidigungen markieren<small>Prüft Nachrichten mit einer eingebauten Wortliste in vielen Sprachen und zeigt „Enthält Beleidigung“ davor. Nichts wird zensiert oder gelöscht. Nur zu sehen, wenn der Mod-Modus an ist.</small></span></label>
-          <label class="check"><input type="checkbox" name="insults_tr"><span>Bedeutung anzeigen<small>Zeigt bei anderen Sprachen dazu, welche es ist und was das Wort heißt. Das geht ohne Übersetzungsdienst, nichts verlässt deinen PC.</small></span></label>
+          <label class="check"><input type="checkbox" name="insults"><span>Beleidigungen markieren<small>In vielen Sprachen, nur im Mod-Modus zu sehen. Nichts wird zensiert.</small></span></label>
+          <label class="check"><input type="checkbox" name="insults_tr"><span>Bedeutung anzeigen<small>Bei anderen Sprachen: welche es ist und was das Wort heißt.</small></span></label>
         </fieldset>
         <fieldset><legend>Ausgeblendete Nutzer</legend>
           <div class="field">
@@ -236,28 +269,28 @@
             <small>Klick im Chat auf einen Namen und dann auf „Ausblenden“. Die Nachrichten verschwinden nur bei dir.</small>
           </div>
         </fieldset>
-        <fieldset><legend>Emotes von</legend>
-          <label class="check"><input type="checkbox" name="bttv"><span>BetterTTV<small>Lädt Emotes von betterttv.com.</small></span></label>
-          <label class="check"><input type="checkbox" name="ffz"><span>FrankerFaceZ<small>Lädt Emotes von frankerfacez.com.</small></span></label>
-          <label class="check"><input type="checkbox" name="seventv"><span>7TV<small>Lädt Emotes von 7tv.app. Viele davon bewegen sich, das kostet auf alten Rechnern etwas Leistung.</small></span></label>
-        </fieldset>
-        <fieldset><legend>Verhalten</legend>
-          <label class="check"><input type="checkbox" name="emote_anim"><span>Bewegte Emotes<small>Aus: Emotes stehen still. Das spart auf alten Rechnern Leistung und Speicher.</small></span></label>
-          <label class="check"><input type="checkbox" name="suggest"><span>Emotes beim Tippen vorschlagen<small>Schon ab zwei Buchstaben, „ke“ zeigt zum Beispiel KEKW.</small></span></label>
-          <label class="check"><input type="checkbox" name="hover"><span>Chat anhalten, solange die Maus darüber ist<small>So triffst du beim Moderieren die richtige Nachricht.</small></span></label>
-        </fieldset>
       </section>
 
       <section data-panel="design">
         <h2>Design</h2>
-        <p class="hint">Farben und Schrift siehst du sofort. Erst „Speichern“ behält sie.</p>
+        <p class="hint">Änderungen siehst du sofort. Erst „Speichern“ behält sie.</p>
         <p class="hint dock-only">Gilt nur für dieses Dock in OBS. Die App behält ihre eigenen Einstellungen.</p>
         <fieldset><legend>Farbschema</legend>
+          <p class="kind">Schlicht</p>
           <div class="themes">
             <label data-theme="dark"><input type="radio" name="theme" value="dark"><i><b></b><b></b><b></b></i>Dunkel</label>
             <label data-theme="light"><input type="radio" name="theme" value="light"><i><b></b><b></b><b></b></i>Hell</label>
-            <label data-theme="oled"><input type="radio" name="theme" value="oled"><i><b></b><b></b><b></b></i>OLED-Schwarz</label>
+            <label data-theme="oled"><input type="radio" name="theme" value="oled"><i><b></b><b></b><b></b></i>OLED</label>
             <label data-theme="glass"><input type="radio" name="theme" value="glass"><i><b></b><b></b><b></b></i>Glas</label>
+          </div>
+          <p class="kind">Besonders</p>
+          <div class="themes">
+            <label data-theme="pixel"><input type="radio" name="theme" value="pixel"><i><b></b><b></b><b></b></i>Pixel</label>
+            <label data-theme="xp"><input type="radio" name="theme" value="xp"><i><b></b><b></b><b></b></i>XP</label>
+            <label data-theme="xpdark"><input type="radio" name="theme" value="xpdark"><i><b></b><b></b><b></b></i>XP Dunkel</label>
+            <label data-theme="neon"><input type="radio" name="theme" value="neon"><i><b></b><b></b><b></b></i>Neon</label>
+            <label data-theme="terminal"><input type="radio" name="theme" value="terminal"><i><b></b><b></b><b></b></i>Terminal</label>
+            <label data-theme="pastel"><input type="radio" name="theme" value="pastel"><i><b></b><b></b><b></b></i>Pastell</label>
           </div>
           <div id="glass-sliders" hidden>
             <label class="check linux-only needs-frost"><input type="checkbox" name="frosted"><span>Milchglas<small>Macht alles hinter dem Fenster unscharf. Wie stark, gibt dein Desktop vor.</small></span></label>
@@ -270,12 +303,6 @@
             <label class="custom">Eigene Farbe<input type="color" name="accent"></label>
           </div>
         </fieldset>
-        <fieldset><legend>Text im Chat</legend>
-          <label class="slider"><span>Schriftgröße<small>Emotes und Logos wachsen mit. Normal ist 14.</small></span><input type="range" name="font" min="11" max="28"><output></output></label>
-          <div id="font-sample" aria-hidden="true"><b>pixelpia</b> So groß ist der Chat 😀</div>
-          <label class="check"><input type="checkbox" name="name_colors"><span>Farbige Namen<small>Aus: alle Namen in der normalen Textfarbe.</small></span></label>
-          <label class="check"><input type="checkbox" name="zebra"><span>Nachrichten abwechselnd hinterlegen<small>Macht lange Chats leichter lesbar.</small></span></label>
-        </fieldset>
         <fieldset><legend>Aufteilung</legend>
           <label class="field">Chat neben dem Video
             <select name="chat_pos"><option value="bottom">Unten</option><option value="right">Rechts</option><option value="left">Links</option></select>
@@ -283,7 +310,7 @@
           <label class="check"><input type="checkbox" name="side"><span>Seitenleiste zeigen<small>Mit Chatmodus und Mod-Protokoll.</small></span></label>
           <label class="field app-only">Platz der Seitenleiste
             <select name="side_pos"><option value="right">Rechts</option><option value="left">Links</option><option value="bottom">Unten</option><option value="top">Oben</option></select>
-            <small>Oder den Pfeil der Leiste mit der Maus an eine andere Kante ziehen. In schmalen Fenstern liegt sie immer oben oder unten.</small>
+            <small>Oder den Pfeil der Leiste mit der Maus ziehen.</small>
           </label>
         </fieldset>
       </section>
@@ -359,12 +386,15 @@
 
       <section data-panel="obs">
         <h2>OBS</h2>
-        <p class="hint">Zeigt MultiChat direkt in OBS Studio als Dock, mit denselben Streamern und Anmeldungen. Das Design stellst du im Dock getrennt ein. Ist die App zu, läuft sie für OBS unsichtbar im Hintergrund.</p>
+        <p class="hint">Bringt MultiChat direkt in OBS Studio, mit denselben Streamern und Anmeldungen.</p>
         <p id="obs-status"></p>
         <p class="row"><button type="button" class="primary" id="obs-install" hidden></button> <button type="button" id="obs-remove" hidden>Plugin entfernen</button></p>
-        <p class="hint">In OBS blendest du es im Menü „Docks“ unter „MultiChat“ ein und aus. Dort findest du auch eigene Docks für das Mod-Protokoll und für Events wie Subs, Bits und Kicks. Die Zuschauer sehen davon nichts.</p>
-        <p class="hint">Fürs Bild im Stream gibt es bei den Quellen in OBS „MultiChat“ (Chat) und „MultiChat Zuschauer“ (Zuschauerzahl), einstellbar in den Eigenschaften der Quelle. Oben in OBS merkt sich der „Multichat Dockmanager“ mehrere Dock-Layouts, und unter Einstellungen, Erscheinungsbild stehen die Designs „MultiChat Dark“, „Light“ und „OLED“.</p>
-        <p class="hint">Rastet ein Dock nicht ein, sind die Docks in OBS gesperrt: Nimm im Menü „Docks“ den Haken bei „Docks sperren“ weg.</p>
+        <dl class="about">
+          <dt>Docks</dt><dd>Chat, Events und Mod-Protokoll, nur für dich. Im OBS-Menü „Docks“. Rastet eins nicht ein, dort „Docks sperren“ ausschalten.</dd>
+          <dt>Im Stream</dt><dd>Chat, Zuschauerzahl und Umfragen für deine Zuschauer. Bei „Quellen“ auf „+“, einstellbar in den Eigenschaften.</dd>
+          <dt>Dockmanager</dt><dd>Speichert Dock-Layouts, zum Beispiel für Stream und Aufnahme. Im Menü oben in OBS.</dd>
+          <dt>Designs</dt><dd>Dieselben wie hier. In OBS unter Einstellungen, Erscheinungsbild.</dd>
+        </dl>
       </section>
 
       <section data-panel="backup">

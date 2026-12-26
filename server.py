@@ -52,7 +52,8 @@ TWITCH_SCOPES = " ".join([
 ])
 KICK_SCOPES = "user:read channel:read chat:write moderation:ban moderation:chat_message:manage"
 
-THEMES = {"dark": "#14161a", "light": "#ffffff", "oled": "#000000", "glass": "#232936"}  # Name: Startfarbe des Fensters
+THEMES = {"dark": "#14161a", "light": "#ffffff", "oled": "#000000", "glass": "#232936",
+          "pixel": "#1a1c2c", "xp": "#ffffff", "xpdark": "#1d1e22", "neon": "#150a2e", "terminal": "#050805", "pastel": "#fffafc"}  # Name: Startfarbe des Fensters
 
 CLIENT_IDS = ("twitch_client_id", "kick_client_id", "youtube_client_id")
 
@@ -64,12 +65,13 @@ FILES = {
     "/": ("index.html", "text/html"),
     "/app.js": ("app.js", "text/javascript"),
     "/style.css": ("style.css", "text/css"),
+    "/pixel.ttf": ("pixel.ttf", "font/ttf"),
     "/insults.txt": ("insults.txt", "text/plain"),
 }
 CSP = (
     "default-src 'self'; style-src 'self' 'unsafe-inline'; "
     "connect-src 'self' wss://irc-ws.chat.twitch.tv wss://*.pusher.com; "
-    "img-src 'self' data: https://static-cdn.jtvnw.net https://files.kick.com https://cdn.betterttv.net "
+    "img-src 'self' data: https://static-cdn.jtvnw.net https://files.kick.com https://ext.cdn.kick.com https://cdn.betterttv.net "
     "https://cdn.frankerfacez.com https://cdn.7tv.app "
     "https://yt3.ggpht.com https://yt4.ggpht.com https://*.googleusercontent.com https://www.gstatic.com "
     "https://*.tiktokcdn.com https://*.tiktokcdn-eu.com https://*.tiktokcdn-us.com; "
@@ -233,6 +235,7 @@ class Twitch(Platform):
         self.device = None
         self.validated = 0
         self.shared = []
+        self.badge_sets = {}
 
     def credentials(self):
         return {"client_id": store.cfg.get("twitch_client_id", "")}
@@ -318,6 +321,19 @@ class Twitch(Platform):
         own = self.call("GET", "/chat/emotes", {"broadcaster_id": channel}).get("data", []) if channel else []
         return {"channel": [{"id": e["id"], "code": e["name"], "lock": locks.get(e.get("emote_type"), "")} for e in own],
                 "global": self.shared}
+
+    def badges(self, channel):
+        """Bilder der Abzeichen: "subscriber/12" -> [Bild, Name]. Die des Kanals gehen vor. Ohne Anmeldung gibt Twitch sie nicht heraus."""
+        out = {}
+        for key in ("", channel) if self.auth else ():
+            when, found = self.badge_sets.get(key, (0, {}))
+            if time.time() - when > 3600:
+                d = self.call("GET", "/chat/badges", {"broadcaster_id": key}) if key else self.call("GET", "/chat/badges/global")
+                found = {f"{s['set_id']}/{v['id']}": [v["image_url_2x"], str(v.get("title") or "")[:80]] for s in d.get("data", []) for v in s.get("versions", [])
+                         if str(v.get("image_url_2x")).startswith("https://static-cdn.jtvnw.net/badges/")}
+                self.badge_sets[key] = (time.time(), found)
+            out.update(found)
+        return out
 
     def act(self, action, p):
         if not self.auth:
@@ -435,7 +451,10 @@ class Kick(Platform):
             except ApiError:
                 st, d = 502, {}
             if st == 200 and d.get("chatroom"):
-                info = {"slug": s, "id": str(d["user_id"]), "room": str(d["chatroom"]["id"])}
+                # subs: Abzeichen des Streamers fuer Abonnenten, je ab so vielen Monaten
+                subs = [[b.get("months"), str((b.get("badge_image") or {}).get("src"))] for b in d.get("subscriber_badges") or []]
+                info = {"slug": s, "id": str(d["user_id"]), "room": str(d["chatroom"]["id"]),
+                        "subs": sorted(x for x in subs if type(x[0]) is int and x[1].startswith("https://files.kick.com/"))[:50]}
                 if cache.get(slug) != info:
                     cache[slug] = info
                     store.save()
@@ -878,7 +897,7 @@ def prefs():
     c = store.cfg
     return {"profile": c.get("profile", "custom"), "lang": sprache.lang, "words": c.get("words", ""), "people": c.get("people", ""), "muted": c.get("muted", []), "side_log": c.get("side_log") or ("events" if c.get("side_events") else "mod"), "hover": c.get("hover", True), "mentions": c.get("mentions", True), "insults": c.get("insults", False), "insults_tr": c.get("insults_tr", True), "suggest": c.get("suggest", True),
            "stream": c.get("stream", False), "mod": c.get("mod", True), "bttv": c.get("bttv", True),
-           "ffz": c.get("ffz", True), "seventv": c.get("seventv", True), "emote_anim": c.get("emote_anim", True), "ram": c.get("ram", 0), "stats": c.get("stats", False), "skip_update": c.get("skip_update", ""), "slow_ignore": c.get("slow_ignore", False), "ram_ignore": c.get("ram_ignore", 0),
+           "ffz": c.get("ffz", True), "seventv": c.get("seventv", True), "emote_anim": c.get("emote_anim", True), "badge_icons": c.get("badge_icons", False), "ram": c.get("ram", 0), "stats": c.get("stats", False), "skip_update": c.get("skip_update", ""), "slow_ignore": c.get("slow_ignore", False), "ram_ignore": c.get("ram_ignore", 0),
            "head_hidden": c.get("head_hidden", False), "side_hidden": c.get("side_hidden", False), "side_width": c.get("side_width", 320),
            "side_height": c.get("side_height", 35), "side_pos": c.get("side_pos", "right"),
            "chat_pos": c.get("chat_pos", "bottom"), "video": c.get("video", ""), "on_close": c.get("on_close", "ask"), "tray": c.get("tray", True),
@@ -963,7 +982,7 @@ def post_config(p):
                 store.cfg[key] = str(p[key])[:1000]
         if "muted" in p:
             store.cfg["muted"] = clean_muted(p["muted"])
-        for key in ("hover", "mentions", "insults", "insults_tr", "suggest", "stream", "mod", "bttv", "ffz", "seventv", "emote_anim", "stats", "slow_ignore", "tray", "head_hidden", "side_hidden", "name_colors", "zebra", "anim"):
+        for key in ("hover", "mentions", "insults", "insults_tr", "suggest", "stream", "mod", "bttv", "ffz", "seventv", "emote_anim", "badge_icons", "stats", "slow_ignore", "tray", "head_hidden", "side_hidden", "name_colors", "zebra", "anim"):
             if key in p:
                 store.cfg[key] = bool(p[key])
         for key, low, high in (("side_width", 220, 1600), ("side_height", 12, 80), ("video_h", 15, 85), ("video_w", 15, 85),
@@ -1122,6 +1141,76 @@ def post_backup_open(p):
         raise ApiError(400, tr("Die Datei ließ sich nicht lesen: {0}", e.strerror or e))
     except (ValueError, KeyError, TypeError, OverflowError):
         raise ApiError(400, tr("Das ist kein Backup von MultiChat"))
+
+
+def _location(stream=True):
+    """Speicherort aendern gibt es nur unter Windows. Der Pfad verraet den Benutzernamen, im Streaming-Modus bleibt er weg."""
+    if not hasattr(installer, "start_move"):
+        raise ApiError(400, tr("Das geht nur unter Windows."))
+    if stream and store.cfg.get("stream"):
+        raise ApiError(400, tr("Im Streaming-Modus ausgeblendet"))
+
+
+def location():
+    _location()
+    return {"folder": str(installer.home()), "movable": installer.frozen() and Path(sys.executable).parent.resolve() == installer.home().resolve()}
+
+
+def post_location_pick(p):
+    import webview
+    _location()
+    if not window or not (visible or in_tray):
+        raise ApiError(400, tr("Das geht nur im Fenster von MultiChat"))
+    found = window.create_file_dialog(webview.FileDialog.FOLDER, directory=str(installer.home().parent))
+    if not found:
+        return {}
+    found = Path(found if isinstance(found, str) else found[0])
+    return {"folder": str(found if found.name.lower() == "multichat" else found / "MultiChat")}
+
+
+def post_location_move(p):
+    _location()
+    try:
+        installer.start_move(str(p.get("folder") or ""))
+    except OSError as e:
+        raise ApiError(400, str(e))
+    return {"ok": True}
+
+
+# Umfrage fuer die OBS-Quelle: Gezaehlt wird in der App oder im Dock, hier liegt nur der letzte Stand.
+poll_changed, poll_rev, poll_now, poll_at = threading.Condition(), 0, None, 0.0
+POLL_LOST = 45  # Sekunden ohne Lebenszeichen, dann ist das Fenster mit der laufenden Umfrage zu
+
+
+def post_pollshow(p):
+    global poll_rev, poll_now, poll_at
+    new = p.get("poll")
+    if new is not None:
+        try:
+            choices = [[str(t)[:60], max(0, min(10_000_000, int(n)))] for t, n in new["choices"]][:9]
+            new = {"id": str(new["id"])[:30], "streamer": str(new.get("streamer") or "")[:40], "title": str(new["title"])[:120],
+                   "choices": choices, "end": max(0, int(new.get("end") or 0)), "done": new.get("done") is True}
+        except (KeyError, TypeError, ValueError, OverflowError):
+            raise ApiError(400, tr("Ungültige Anfrage"))
+    with poll_changed:
+        same_end = poll_now and new and poll_now["done"] and new["done"] and poll_now["id"] == new["id"]
+        if new != poll_now:
+            poll_rev += 1
+        poll_now = new
+        if not same_end:
+            poll_at = time.monotonic()
+        poll_changed.notify_all()
+    return {"ok": True}
+
+
+def poll_status(since):
+    """Wartet, bis sich etwas aendert. age: Sekunden seit der letzten Meldung, bei einer beendeten seit dem Ende."""
+    global poll_rev, poll_now
+    with poll_changed:
+        poll_changed.wait_for(lambda: poll_rev != since, timeout=20)
+        if poll_now and not poll_now["done"] and time.monotonic() - poll_at > POLL_LOST:
+            poll_now, poll_rev = None, poll_rev + 1
+        return {"rev": poll_rev, "poll": poll_now, "age": round(time.monotonic() - poll_at, 1)}
 
 
 def post_backup_check(p):
@@ -1452,6 +1541,9 @@ POST = {
     "/api/backup/save": post_backup_save,
     "/api/backup/open": post_backup_open,
     "/api/backup/load": post_backup_load,
+    "/api/pollshow": post_pollshow,
+    "/api/location/pick": post_location_pick,
+    "/api/location/move": post_location_move,
     "/api/logout": post_logout,
     "/api/twitch/login": lambda p: twitch.start_login(),
     "/api/twitch/poll": lambda p: twitch.poll_login(),
@@ -1500,7 +1592,7 @@ class Handler(BaseHTTPRequestHandler):
             if u.path == "/":  # Theme schon beim Laden setzen, sonst blitzt das dunkle kurz auf
                 raw = raw.replace(b'lang="de"', f'lang="{sprache.lang}"'.encode())
                 raw = raw.replace(b'data-theme="dark"', f'data-theme="{store.cfg.get("theme", "dark")}"'.encode(), 1)  # nur am html-Element, die Kacheln im Tab Design heissen auch so
-                if q.get("obs") in ("stream", "viewers"):  # vor den Augen der Zuschauer: von Anfang an durchsichtig
+                if q.get("obs") in ("stream", "viewers", "poll"):  # vor den Augen der Zuschauer: von Anfang an durchsichtig
                     raw = raw.replace(b"<body>", f'<body class="view-{q["obs"]}">'.encode(), 1)
                 if not u.query:
                     raw = raw.replace(b'<div id="splash" hidden', splash().encode())
@@ -1526,6 +1618,10 @@ class Handler(BaseHTTPRequestHandler):
             if not re.fullmatch(r"[0-9]{1,20}", q.get("channel", "")):
                 raise ApiError(400, tr("Ungültiger Kanal"))
             self.reply(200, twitch.emotes(q["channel"]))
+        elif u.path == "/api/twitch/badges":
+            if not re.fullmatch(r"[0-9]{1,20}", q.get("channel", "")):
+                raise ApiError(400, tr("Ungültiger Kanal"))
+            self.reply(200, twitch.badges(q["channel"]))
         elif u.path == "/api/kick/emotes":
             if not re.fullmatch(r"[a-z0-9_-]{1,40}", q.get("slug", "")):
                 raise ApiError(400, tr("Ungültiger Kanalname"))
@@ -1541,6 +1637,11 @@ class Handler(BaseHTTPRequestHandler):
             self.reply(200, {"mb": round(mb), "cpu": round(cpu, 2), "at": time.monotonic(), "cores": os.cpu_count() or 1})
         elif u.path == "/api/obs":
             self.reply(200, obs_status())
+        elif u.path == "/api/pollshow":
+            since = q.get("since", "")
+            self.reply(200, poll_status(int(since) if since.isdigit() else -1))
+        elif u.path == "/api/location":
+            self.reply(200, location())
         elif u.path == "/api/online":
             self.reply(200, reachable(q.get("p", "").split(",")))
         elif u.path == "/api/live":
@@ -1629,6 +1730,8 @@ def main():
     global server, window, visible, obs_pid
     if installer.handle(sys.argv[1:], PORT):
         return
+    if sys.argv[1:2] == ["--sprache"] and sys.argv[2:3] and sys.argv[2] in sprache.LANGS and store.cfg.get("tour"):  # neu installiert: wie im Assistenten
+        store.cfg["lang"] = sprache.lang = sys.argv[2]
     # --obs <Prozess>: vom OBS-Plugin gestartet, ohne Fenster, bis OBS zugeht
     for_obs = sys.argv[1:2] == ["--obs"]
     if for_obs:

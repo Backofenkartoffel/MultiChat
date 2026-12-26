@@ -59,7 +59,7 @@ Beim Tippen erscheinen passende Emotes, Namen und Befehle. Tab fügt sie ein, En
 <details name="vorschau">
 <summary><b>Umfragen</b></summary>
 
-`/poll` startet eine Umfrage. Zuschauer schreiben eine Nummer in den Chat, und MultiChat zählt die Stimmen aller Plattformen zusammen.
+`/poll` startet eine Umfrage. Zuschauer schreiben eine Nummer in den Chat, und MultiChat zählt die Stimmen aller Plattformen zusammen. Mit der Quelle „MultiChat Umfrage“ in OBS sehen deine Zuschauer live, wie die Balken wachsen.
 
 ![Eine Umfrage wird angelegt, die Stimmen von vier Plattformen füllen die Balken, dann steht das Ergebnis im Chat](docs/de/poll.gif)
 
@@ -104,7 +104,7 @@ Nachrichten, Leisten, Listen und Fenster gleiten weich. Jede Animation hat ihren
 <details name="vorschau">
 <summary><b>Docks in OBS</b></summary>
 
-MultiChat direkt in OBS Studio, mit eigenem Streamer, eigenem Design und eigener Mod-Ansicht. Für Events und das Mod-Protokoll gibt es je ein eigenes Dock. Chat und Zuschauerzahl lassen sich auch als Quellen im Stream einblenden, und der „Multichat Dockmanager“ wechselt zwischen Dock-Layouts, etwa für Stream und Aufnahme.
+MultiChat direkt in OBS Studio, mit eigenem Streamer, eigenem Design und eigener Mod-Ansicht. Für Events und das Mod-Protokoll gibt es je ein eigenes Dock. Chat, Zuschauerzahl und Umfragen lassen sich auch als Quellen im Stream einblenden, und der „Multichat Dockmanager“ wechselt zwischen Dock-Layouts, etwa für Stream und Aufnahme.
 
 ![OBS Studio mit drei MultiChat-Docks rechts: Events mit Subs, Bits, Kicks und einem Raid, darunter das Mod-Protokoll, daneben der Chat](docs/de/obs-docks.png)
 
@@ -149,7 +149,7 @@ Konten, Zugangsdaten und gelöschte Texte verschwinden, damit im Stream nichts z
 
 ### Windows
 
-[MultiChat-Setup.exe](https://github.com/Backofenkartoffel/MultiChat/releases/latest/download/MultiChat-Setup.exe) herunterladen und starten. Die Datei ist nicht signiert. Warnt Windows davor, geht es über „Weitere Informationen“ und „Trotzdem ausführen“ weiter.
+[MultiChat-Setup.exe](https://github.com/Backofenkartoffel/MultiChat/releases/latest/download/MultiChat-Setup.exe) herunterladen und starten. Ein Assistent fragt, ob du nur MultiChat oder auch die OBS Tools möchtest und wohin es soll. Startest du die Datei später noch einmal, kannst du reparieren, die OBS Tools ergänzen oder alles entfernen. Den Speicherort änderst du jederzeit in den Einstellungen unter „Allgemein“, MultiChat zieht dann selbst um. Die Datei ist nicht signiert. Warnt Windows davor, geht es über „Weitere Informationen“ und „Trotzdem ausführen“ weiter.
 
 ### Linux
 
@@ -235,6 +235,7 @@ Die Einrichtung ist umständlich, weil Google dafür ein eigenes Projekt verlang
 - Mehrere Streamer als Profile, oben links mit einem Klick gewechselt. Farbige Punkte zeigen, wer wo live ist.
 - Live-Status und Zuschauerzahl je Plattform
 - Emotes von Twitch, Kick, BetterTTV, FrankerFaceZ und 7TV mit Favoriten
+- Sub, Mod, VIP und andere Abzeichen als Text oder als Symbole der Plattform, samt den eigenen Sub-Abzeichen des Streamers
 - Vorschläge beim Tippen: Emotes, Namen nach @ und Befehle nach /
 - Pfeil nach oben im Textfeld holt deine letzten Nachrichten zurück, wie in einem Terminal
 - Antworten an dich und @Erwähnungen fallen auf
@@ -251,7 +252,7 @@ Die Einrichtung ist umständlich, weil Google dafür ein eigenes Projekt verlang
 
 **Ansicht**
 - Video neben oder über dem Chat, Größe frei ziehbar
-- Farbschemas Dunkel, Hell, OLED-Schwarz und Glas, eigene Akzentfarbe, Schriftgröße
+- Zehn Designs: Dunkel, Hell, OLED-Schwarz, Glas, Pixel, XP, XP Dunkel, Neon, Terminal und Pastell, eigene Akzentfarbe, Schriftgröße
 - Vollbild mit F11, obere Leiste und Seitenleiste einklappbar
 - Seitenleiste rechts, links, oben oder unten, einfach am Pfeil dorthin ziehen
 - Animationen, einzeln oder alle zusammen abschaltbar
@@ -262,7 +263,7 @@ Die Einrichtung ist umständlich, weil Google dafür ein eigenes Projekt verlang
 
 **Für Streamer**
 - **Streaming-Modus** blendet Konten, Zugangsdaten und gelöschte Nachrichten aus, falls das Fenster im Stream zu sehen ist
-- **OBS-Docks** (Windows, OBS 32 oder neuer): Chat, Events und Mod-Protokoll direkt in OBS, dazu der Chat als Quelle für den Stream, ein Manager für Dock-Layouts und drei Designs für OBS, zu installieren in den Einstellungen unter „OBS“ oder [einzeln](https://github.com/Backofenkartoffel/MultiChat-OBS-Tools)
+- **OBS-Docks** (Windows, OBS 32 oder neuer): Chat, Events und Mod-Protokoll direkt in OBS, dazu Chat, Zuschauerzahl und Umfragen als Quellen für den Stream, ein Manager für Dock-Layouts und neun Designs für OBS, zu installieren in den Einstellungen unter „OBS“ oder [einzeln](https://github.com/Backofenkartoffel/MultiChat-OBS-Tools)
 
 <details>
 <summary><b>Tipps zur Bedienung</b></summary>

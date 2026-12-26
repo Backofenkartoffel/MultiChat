@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>MultiChat Setup</title>
+<style>
+  :root { color-scheme: dark; --bg: #14161a; --panel: #1b1e24; --raised: #262a32; --line: #30353f; --text: #e8eaee; --dim: #9aa1ad; --accent: #a970ff; --danger: #ff6b62; }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; height: 100vh; display: flex; flex-direction: column; background: var(--bg); color: var(--text); font: 14px/1.45 "Segoe UI", system-ui, sans-serif; user-select: none; }
+  header { display: flex; align-items: center; gap: 14px; padding: 20px 26px 16px; border-bottom: 1px solid var(--line); background: var(--panel); }
+  header svg { width: 46px; height: 46px; flex: none; }
+  h1 { font-size: 20px; margin: 0; } header p { margin: 1px 0 0; color: var(--dim); }
+  header select { margin-left: auto; }
+  main { flex: 1; padding: 20px 26px; overflow-y: auto; }
+  h2 { font-size: 16px; margin: 0 0 12px; } main p { margin: 0 0 12px; color: var(--dim); }
+  button, select { font: inherit; color: inherit; background: var(--raised); border: 1px solid var(--line); border-radius: 6px; padding: 7px 14px; }
+  button:hover:not(:disabled) { border-color: var(--dim); } button:disabled { opacity: .5; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #14161a; font-weight: 600; } button.danger { background: var(--danger); border-color: var(--danger); color: #14161a; font-weight: 600; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .card { display: flex; gap: 12px; align-items: flex-start; width: 100%; text-align: left; margin: 0 0 10px; padding: 13px 15px; border: 1px solid var(--line); border-radius: 9px; background: var(--panel); }
+  label.card { cursor: default; } .card input { margin: 3px 0 0; accent-color: var(--accent); width: 16px; height: 16px; flex: none; }
+  .card:has(:checked) { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); } .card:has(:disabled) { opacity: .55; }
+  .card b { display: block; } .card small, .check small { display: block; color: var(--dim); font-size: 12.5px; margin-top: 2px; }
+  .card svg { width: 22px; height: 22px; flex: none; fill: none; stroke: var(--accent); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; } .card.bad svg { stroke: var(--danger); }
+  .where { margin: 16px 2px 0; } .where > span { display: block; font-weight: 600; margin-bottom: 5px; } .where div { display: flex; gap: 8px; } .where input { flex: 1; min-width: 0; font: inherit; font-size: 13px; color: inherit; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 7px 10px; user-select: text; } .where small { display: block; color: var(--dim); font-size: 12.5px; margin-top: 4px; }
+  .check { display: flex; gap: 10px; align-items: flex-start; margin: 14px 2px 0; } .check input { margin: 3px 0 0; accent-color: var(--accent); width: 16px; height: 16px; flex: none; }
+  #steps { list-style: none; margin: 0; padding: 0; } #steps li { display: flex; align-items: center; gap: 11px; padding: 7px 0; }
+  #steps i { width: 18px; height: 18px; flex: none; border: 2.5px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: turn .9s linear infinite; }
+  #steps .done i { animation: none; border: 0; background: #37c871; clip-path: polygon(14% 50%, 0 64%, 38% 100%, 100% 30%, 86% 16%, 38% 72%); }
+  #steps .bad i { animation: none; border-color: var(--danger); }
+  @keyframes turn { to { transform: rotate(1turn); } }
+  #error { color: var(--danger); margin-top: 12px; user-select: text; white-space: pre-wrap; }
+  footer { display: flex; gap: 10px; align-items: center; padding: 14px 26px; border-top: 1px solid var(--line); background: var(--panel); } footer .space { flex: 1; }
+</style>
+</head>
+<body>
+<header>
+  <svg viewBox="0 0 1081 1081" aria-hidden="true"><rect width="1081" height="1081" rx="166" fill="#0b0b0c"/><rect x="162" y="242" width="571" height="142" rx="71" fill="#fff"/><path fill="#53fc18" d="M342 242H233a71 71 0 0 0 0 142h109z"/><rect x="162" y="469" width="757" height="142" rx="71" fill="#fff"/><path fill="#a970ff" d="M342 469H233a71 71 0 0 0 0 142h109z"/><rect x="162" y="697" width="671" height="142" rx="71" fill="#fff"/><path fill="#fe0032" d="M342 697H233a71 71 0 0 0 0 142h109z"/></svg>
+  <div><h1>MultiChat</h1><p id="sub"></p></div>
+  <select id="lang" aria-label="Sprache / Language"><option value="de">Deutsch</option><option value="en">English</option></select>
+</header>
+<main id="main"></main>
+<footer id="foot"></footer>
+<script>
+  let d, texts = {}, page = "", last = "", picked = null;
+  const $ = (id) => document.getElementById(id);
+  const tr = (t, ...v) => (texts[t] ?? t).replace(/\{(\d)\}/g, (_, i) => v[i]);
+  function el(tag, props = {}, ...kids) {
+    const n = document.createElement(tag);
+    for (const [k, v] of Object.entries(props)) if (k in n && k !== "class") n[k] = v; else n.setAttribute(k, v);
+    n.append(...kids.filter((k) => k != null));
+    return n;
+  }
+  const ICON = { repair: "M14.5 5.5a4.5 4.5 0 0 0-5.8 5.8L3.5 16.5l4 4 5.2-5.2a4.5 4.5 0 0 0 5.8-5.8L15.5 12.5 12 12l-.5-3.5z", tools: "M4 5h16v11H4zM9 20h6M12 16v4", remove: "M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13M10.5 11v5M13.5 11v5" };
+  function icon(name) {
+    const ns = "http://www.w3.org/2000/svg", s = document.createElementNS(ns, "svg"), p = document.createElementNS(ns, "path");
+    s.setAttribute("viewBox", "0 0 24 24"); p.setAttribute("d", ICON[name]); s.append(p);
+    return s;
+  }
+  const foot = (...kids) => $("foot").replaceChildren(el("span", { class: "space" }), ...kids);
+  const main = (...kids) => $("main").replaceChildren(...kids.filter((k) => k));
+  const button = (text, run, cls = "") => el("button", { type: "button", class: cls, onclick: run }, text);
+  const cancel = () => button(tr("Abbrechen"), () => pywebview.api.close());
+
+  const PAGES = {
+    install() {
+      const radio = (value, title, text, props = {}) => el("label", { class: "card" }, el("input", { type: "radio", name: "what", value, ...props }), el("span", {}, el("b", {}, title), el("small", {}, text)));
+      const only = d.page === "obs", desktop = el("input", { type: "checkbox", id: "desktop", checked: picked?.desktop ?? true });
+      const folder = el("input", { type: "text", id: "folder", value: picked?.folder || d.folder, spellcheck: false });
+      const keep = () => { picked = { folder: folder.value, desktop: desktop.checked, what: document.querySelector("[name=what]:checked").value }; };
+      main(el("h2", {}, tr("Was möchtest du installieren?")),
+        radio("app", tr("Nur MultiChat"), tr("Twitch, Kick, YouTube und TikTok in einem Chatfenster."), { checked: !d.obs }),
+        radio("both", tr("MultiChat und OBS Tools"), d.obs ? tr("Dazu in OBS: Chat, Events und Mod-Protokoll als Docks, Chat und Zuschauerzahl für den Stream, Dockmanager und Designs.") : d.obs_reason, { disabled: !d.obs, checked: d.obs && !only }),
+        only ? radio("obs", tr("Nur OBS Tools"), d.obs ? tr("MultiChat läuft dann unsichtbar mit, ohne Symbol auf dem Desktop und im Startmenü.") : d.obs_reason, { disabled: !d.obs, checked: d.obs }) : null,
+        el("label", { class: "where" }, el("span", {}, tr("Speicherort")), el("div", {}, folder, button(tr("Durchsuchen …"), async (e) => { e.preventDefault(); folder.value = await pywebview.api.pick(folder.value); keep(); })), el("small", {}, tr("Einstellungen und Anmeldungen liegen verschlüsselt im selben Ordner. Die OBS Tools kommen immer in den Plugin-Ordner von OBS."))),
+        el("label", { class: "check" }, desktop, el("span", {}, tr("Symbol auf dem Desktop"))));
+      const before = picked && document.querySelector(`[name=what][value=${picked.what}]:not(:disabled)`);
+      if (before) before.checked = true;
+      const what = () => document.querySelector("[name=what]:checked").value, sync = () => { desktop.disabled = what() === "obs"; };
+      for (const r of document.querySelectorAll("[name=what]")) r.onchange = () => { sync(); keep(); };
+      sync(); folder.oninput = desktop.onchange = keep;
+      foot(cancel(), button(tr("Installieren"), () => run("install", { tools: what() !== "app", app: what() !== "obs", desktop: desktop.checked && what() !== "obs", folder: folder.value }), "primary"));
+    },
+    manage() {
+      const card = (name, title, text, go, props = {}) => el("button", { type: "button", class: "card" + (name === "remove" ? " bad" : ""), onclick: go, ...props }, icon(name), el("span", {}, el("b", {}, title), el("small", {}, text)));
+      main(el("h2", {}, tr("MultiChat {0} ist schon installiert", d.installed)), el("p", {}, d.folder),
+        d.compare > 0 ? card("repair", tr("Auf {0} aktualisieren", d.version), tr("Einstellungen und Anmeldungen bleiben erhalten."), () => run("repair"))
+          : d.compare < 0 ? card("repair", tr("Auf {0} zurückgehen", d.version), tr("Diese Setup-Datei ist älter als deine Version. Einstellungen und Anmeldungen bleiben erhalten."), () => run("repair"))
+            : card("repair", tr("Reparieren"), tr("Stellt die Programmdateien, das Startmenü und die OBS Tools wieder her. Einstellungen und Anmeldungen bleiben."), () => run("repair")),
+        d.tools ? card("tools", tr("OBS Tools entfernen"), tr("Docks, Quellen, Dockmanager und Designs verschwinden aus OBS. MultiChat bleibt."), () => run("no_tools"))
+          : card("tools", tr("OBS Tools hinzufügen"), d.obs ? tr("Docks, Quellen für den Stream, Dockmanager und Designs für OBS.") : d.obs_reason, () => run("tools"), { disabled: !d.obs }),
+        card("remove", tr("Entfernen"), tr("MultiChat und die OBS Tools von diesem PC entfernen."), () => show("remove")));
+      foot(button(tr("Schließen"), () => pywebview.api.close()));
+    },
+    remove() {
+      const data = el("input", { type: "checkbox" });
+      main(el("h2", {}, tr("MultiChat entfernen?")), el("p", {}, tr("Das Programm, die Verknüpfungen und die OBS Tools werden entfernt. Läuft MultiChat gerade, wird es beendet.")),
+        el("label", { class: "check" }, data, el("span", {}, tr("Auch Einstellungen, Streamer und Anmeldungen löschen"), el("small", {}, tr("Das lässt sich nicht rückgängig machen. Ohne Haken sind sie bei einer neuen Installation wieder da.")))));
+      foot(button(tr("Zurück"), () => show("manage")), button(tr("Entfernen"), () => run("remove", { data: data.checked }), "danger"));
+    },
+  };
+  function show(name) { page = name; PAGES[name](); }
+
+  async function run(action, options = {}) {
+    last = action; page = "work"; $("lang").disabled = true;
+    const steps = el("ul", { id: "steps" }), error = el("p", { id: "error", role: "alert" });
+    main(el("h2", { id: "title" }, tr("Einen Moment …")), steps, error);
+    foot();
+    if (!await pywebview.api.run(action, options)) return;
+    for (;;) {
+      const s = await pywebview.api.state();
+      s.steps.forEach((x, i) => { // vorhandene Zeilen behalten, sonst faengt ihr Ladekreis jedes Mal von vorn an
+        const row = steps.children[i] || steps.appendChild(el("li", {}, el("i"), x.text)), now = x.done ? "done" : s.error ? "bad" : "";
+        if (row.className !== now) row.className = now;
+      });
+      if (!s.busy) { finish(s.error, options); return; }
+      await new Promise((r) => setTimeout(r, 120));
+    }
+  }
+  async function finish(error, options) {
+    d = await pywebview.api.info($("lang").value); $("lang").disabled = false; $("sub").textContent = tr("Version {0}", d.version);
+    $("title").textContent = error ? tr("Das hat nicht geklappt") : { remove: tr("MultiChat ist entfernt"), no_tools: tr("Die OBS Tools sind entfernt"), tools: tr("Die OBS Tools sind installiert") }[last] || tr("Fertig, MultiChat ist bereit");
+    page = "done";
+    if (error) { $("error").textContent = error; foot(button(tr("Zurück"), start), button(tr("Schließen"), () => pywebview.api.close())); return; }
+    const obs = last === "tools" || last === "no_tools" || d.tools && last !== "remove";
+    if (obs) $("main").append(el("p", { class: "after" }, last === "no_tools" ? tr("Ist OBS offen, starte es neu.") : tr("Starte OBS neu. Die Docks stehen dann im Menü „Docks“, die Quellen bei „+“.")));
+    if (last === "remove" && !options.data) $("main").append(el("p", { class: "after" }, tr("Deine Einstellungen sind noch da, falls du MultiChat wieder installierst.")));
+    if (last === "remove" || last === "install" && options.app === false) { foot(button(tr("Schließen"), () => pywebview.api.close(), "primary")); return; }
+    const open = el("input", { type: "checkbox", checked: true });
+    $("main").append(el("label", { class: "check" }, open, el("span", {}, tr("MultiChat jetzt öffnen"))));
+    foot(button(tr("Fertig"), () => pywebview.api.close(open.checked), "primary"));
+  }
+  function start() { show(d.installed ? d.page === "remove" && last !== "remove" ? "remove" : "manage" : "install"); }
+  async function load(lang) {
+    d = await pywebview.api.info(lang || ""); texts = d.texts; document.documentElement.lang = d.lang; $("lang").value = d.lang; $("sub").textContent = tr("Version {0}", d.version);
+    if (page && PAGES[page]) show(page); else if (!page) start();
+  }
+  $("lang").onchange = () => load($("lang").value);
+  addEventListener("pywebviewready", () => load());
+</script>
+</body>
+</html>

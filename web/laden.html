@@ -1,0 +1,34 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>MultiChat</title>
+<style>
+  :root { color-scheme: dark; --accent: #a970ff; }
+  * { box-sizing: border-box; }
+  html, body { overflow: hidden; }
+  body { margin: 0; height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; background: #14161a; color: #e8eaee; border: 1px solid #30353f; font: 14px/1.4 "Segoe UI", system-ui, sans-serif; user-select: none; cursor: default; }
+  svg { width: 84px; height: 84px; }
+  /* Die drei Zeilen gleiten wie Chatnachrichten herein, bleiben kurz stehen und kommen von vorn */
+  g { animation: line 2.4s cubic-bezier(.2, .8, .3, 1) infinite; } g:nth-of-type(2) { animation-delay: .16s; } g:nth-of-type(3) { animation-delay: .32s; }
+  @keyframes line { 0% { transform: translateX(-420px); opacity: 0; } 22%, 78% { transform: none; opacity: 1; } 96%, 100% { transform: translateX(420px); opacity: 0; } }
+  b { font-size: 15px; } small { color: #9aa1ad; font-size: 12.5px; margin-top: -12px; }
+  #track { width: 250px; height: 7px; border-radius: 4px; background: #262a32; overflow: hidden; }
+  #bar { width: 100%; height: 100%; border-radius: 4px; background: var(--accent); transform: translateX(-100%); transition: transform .35s ease-out; }
+  /* Ein heller Streifen laeuft durch, damit man auch beim Warten sieht, dass es weitergeht */
+  #track { position: relative; } #track::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--accent) 45%, #fff), transparent) 0 0 / 40% 100% no-repeat; animation: shine 1.3s linear infinite; opacity: .75; }
+  @keyframes shine { from { background-position: -70% 0; } to { background-position: 170% 0; } }
+  .still g { animation: none; } .still #track::after { display: none; }
+</style>
+</head>
+<body>
+<svg viewBox="0 0 1081 1081" aria-hidden="true"><defs><clipPath id="c"><rect width="1081" height="1081" rx="166"/></clipPath></defs><rect width="1081" height="1081" rx="166"/><svg clip-path="url(#c)"><g><rect x="162" y="242" width="571" height="142" rx="71" fill="#fff"/><path fill="#53fc18" d="M342 242H233a71 71 0 0 0 0 142h109z"/></g><g><rect x="162" y="469" width="757" height="142" rx="71" fill="#fff"/><path fill="#a970ff" d="M342 469H233a71 71 0 0 0 0 142h109z"/></g><g><rect x="162" y="697" width="671" height="142" rx="71" fill="#fff"/><path fill="#fe0032" d="M342 697H233a71 71 0 0 0 0 142h109z"/></g></svg></svg>
+<b id="text"></b><small id="hint"></small>
+<div id="track" role="progressbar" aria-labelledby="text"><div id="bar"></div></div>
+<script>
+  // moves: Animationen in MultiChat an, aus oder (null) noch nichts gewaehlt, dann entscheidet Windows
+  function show(text, hint, accent, moves) { document.body.classList.toggle("still", !(moves ?? !matchMedia("(prefers-reduced-motion: reduce)").matches)); document.documentElement.style.setProperty("--accent", accent); document.getElementById("text").textContent = text; document.getElementById("hint").textContent = hint; }
+  function progress(part) { document.getElementById("bar").style.transform = `translateX(${Math.min(1, part) * 100 - 100}%)`; document.getElementById("track").setAttribute("aria-valuenow", Math.round(part * 100)); }
+</script>
+</body>
+</html>

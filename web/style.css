@@ -1,12 +1,12 @@
 /* Jedes Farbschema setzt dieselben Variablen. --solid ist immer deckend, --mark-text steht auf Warn- und Gefahrenfarben. */
-:root, [data-theme=dark], [data-theme=oled], [data-theme=glass] {
+:root, [data-theme=dark], [data-theme=oled], [data-theme=glass], [data-theme=pixel], [data-theme=xpdark], [data-theme=neon], [data-theme=terminal] {
   color-scheme: dark;
   --page: #14161a; --bg: #14161a; --panel: #1b1e24; --solid: #1b1e24; --raised: #262a32; --line: #30353f;
   --text: #e8eaee; --dim: #9aa1ad; --twitch: #a970ff; --kick: #53fc18; --youtube: #ff4b45; --tiktok: #25f4ee;
   --danger: #ff6b62; --warn: #ffbf47; --mark-text: #14161a; --link: #8ec5ff;
   --hit: #3a3014; --zebra: #1a1d22;
 }
-[data-theme=light] {
+[data-theme=light], [data-theme=xp], [data-theme=pastel] {
   color-scheme: light;
   --page: #ffffff; --bg: #ffffff; --panel: #f3f4f7; --solid: #f3f4f7; --raised: #ffffff; --line: #cfd4dc;
   --text: #1b1e24; --dim: #596170; --twitch: #7a3cf0; --kick: #1d8300; --youtube: #cc1410; --tiktok: #00787c;
@@ -149,7 +149,7 @@ main.sliding { overflow: clip; }
 /* In der Mitte sitzt der Pfeil, die Linie zum Anfassen teilt sich links und rechts davon */
 body:not(.nomod, .dock) :is([data-side=top], [data-side=bottom]) > #resizer::after { width: 142px; background: linear-gradient(90deg, var(--line-color) 0 32px, transparent 32px 110px, var(--line-color) 110px); }
 :is([data-side=top], [data-side=bottom]) > aside { overflow-y: auto; }
-body:not(.nomod, .dock) .arrow-chat[data-side=right] .msg .tools { margin-right: 16px; }
+body:not(.nomod, .dock) .arrow-chat[data-side=right] .msg .tools { margin-right: 4px; }
 /* Der Pfeil sitzt an der Trennlinie: Er zeigt zur Kante, um die Leiste wegzuklappen, und von ihr weg, um sie zu holen.
    Offen haengt er in der Leiste, eingeklappt am Rand des Chats. Ziehen setzt die Leiste an eine andere Kante. */
 #toggle-side { --tone: 20%; --edge: 1px solid color-mix(in srgb, var(--accent) 50%, var(--grip)); position: relative; z-index: 4; place-self: center start; width: 15px; height: 58px; padding: 0; display: grid; place-items: center; background: linear-gradient(color-mix(in srgb, var(--accent) var(--tone), transparent) 0 0), var(--grip); border: var(--edge); color: color-mix(in srgb, var(--accent) 45%, var(--text)); touch-action: none; }
@@ -167,10 +167,10 @@ body:not(.nomod, .dock) .arrow-chat[data-side=right] .msg .tools { margin-right:
 .noside[data-side=bottom] > #toggle-side { translate: 0 -15px; }
 /* Eingeklappt liegt er auf dem, was dort ist: arrow-chat und arrow-video setzt placeArrow. Im Chat macht ihm der Text Platz,
    rechts haelt er Abstand zum Scrollbalken (12 px). Auf dem Video liegt er einfach obenauf, ohne Streifen daneben. */
-.arrow-chat[data-side=right] > #toggle-side { translate: -27px 0; }
+/* Er sitzt immer buendig am Rand. Rechts liegt er dort auf einem kurzen Stueck der Scrollleiste, sonst hinge er in der Luft. */
 .arrow-chat[data-side=left] .msg { padding-left: 20px; }
 .arrow-search[data-side=left] .searchbar { padding-left: 22px; }
-.arrow-search[data-side=right] .searchbar { padding-right: 34px; }
+.arrow-search[data-side=right] .searchbar { padding-right: 22px; }
 .arrow-chat[data-side=bottom] #composer { padding-bottom: 21px; }
 /* Nur auf Twitch darf nichts liegen, sonst haelt es an. Dann rueckt alles um die Breite des Pfeils zur Seite. */
 .twitchvideo .arrow-video[data-side=left] > .chat { margin-left: 15px; }
@@ -244,6 +244,7 @@ body.arrow-top:not(.nohead) #fold.resting::before, body.arrow-top #fold-mod.rest
 .msg .logo { width: 1.07em; height: 1.07em; }
 .msg .badge { font-size: .79em; color: var(--dim); border: 1px solid var(--line); border-radius: 3px; padding: 0 4px; margin-right: 4px; }
 .msg .badge.mod { color: var(--warn); border-color: currentColor; }
+.msg .badge.pic { width: 1.29em; height: 1.29em; font-size: 1em; object-fit: contain; border: 0; border-radius: 2px; padding: 0; margin: -2px 4px 0 0; vertical-align: middle; }
 .msg .name { all: unset; cursor: pointer; font-weight: 600; margin-right: 6px; }
 .msg .name:hover, .msg .name:focus-visible { text-decoration: underline; }
 .msg img { height: 1.86em; vertical-align: middle; margin: -3px 1px; }
@@ -280,7 +281,7 @@ body:not(.nomod) .msg.insulting:not(.me) { background: color-mix(in srgb, var(--
    steht dort nur "...", und die Symbole klappen erst auf, wenn die Maus darauf zeigt. Fuer diesen einen Platz ist am Ende jeder
    Nachricht ein leeres Kaestchen. So verdeckt nichts den Text, und beim Darueberfahren verrutscht keine Zeile. */
 #lines { --tool: max(calc(var(--chat, 14px) * 1.8), 25px); --tools: 10px; }
-body:not(.nomod, .dock) .arrow-chat[data-side=right] #lines { --tools: 26px; } /* daneben liegt der Pfeil der Seitenleiste */
+body:not(.nomod, .dock) .arrow-chat[data-side=right] #lines { --tools: 14px; } /* daneben liegt der Pfeil der Seitenleiste */
 :is(.twitch, .kick, .youtube):not(.gone) > .body::after, .msg > .note::after { content: ""; display: inline-block; width: var(--tools); }
 .tools { position: absolute; right: 10px; bottom: calc(3px + .725em); translate: 0 50%; display: none; gap: 2px; z-index: 1; border-radius: 6px; }
 /* Nur mit der Tastatur bleiben sie ohne Maus offen, nach einem Klick nicht. */
@@ -400,8 +401,13 @@ dialog { position: fixed; inset: 0; margin: auto; max-height: calc(100vh - 12px)
 #stream { height: 36px; white-space: nowrap; }
 #setup-close { width: 36px; height: 36px; padding: 0; font-size: 16px; line-height: 1; }
 #setup-close:hover { background: var(--danger); border-color: var(--danger); color: var(--mark-text); }
+#set-menu { display: none; place-content: center; flex: none; width: 36px; height: 36px; padding: 0; }
+#set-menu svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+#set-menu[aria-expanded=true] { border-color: var(--accent); }
+#setup-close { flex: none; }
 .set-nav { grid-area: nav; display: flex; flex-direction: column; gap: 2px; padding: 12px 10px; background: var(--bg); border-right: 1px solid var(--line); overflow: auto; }
-.set-nav button { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex: none; text-align: left; background: none; border-color: transparent; color: var(--dim); padding: 6px 12px; }
+.set-nav button { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex: none; text-align: left; background: none; border-color: transparent; color: var(--dim); padding: 5px 12px; }
+.set-nav > span { margin: 6px 0 0; padding: 0 12px; color: var(--dim); font-size: 11px; opacity: .85; }
 .set-nav button:hover { color: var(--text); }
 .set-nav button[aria-current=true] { background: var(--raised); box-shadow: inset 3px 0 var(--accent); color: var(--text); font-weight: 600; }
 .dot { width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid var(--dim); }
@@ -420,13 +426,15 @@ legend { font-weight: 600; font-size: 13.5px; padding: 0; margin-bottom: 7px; }
 .set-body legend { font-size: 14.5px; }
 .set-body fieldset ~ fieldset legend { width: 100%; box-sizing: border-box; padding-top: 14px; border-top: 1px solid var(--line); }
 .set-body fieldset > :last-child { margin-bottom: 0; }
-.themes { display: grid; grid-template-columns: repeat(auto-fit, minmax(105px, 1fr)); gap: 10px; }
-.themes label { color-scheme: inherit; cursor: pointer; font-size: 13px; text-align: center; color: var(--text); background: var(--page); border: 1px solid var(--line); border-radius: 7px; padding: 8px; }
+.kind { margin: 0 0 6px; color: var(--dim); font-size: 12.5px; }
+.themes + .kind { margin-top: 12px; }
+.themes { display: grid; grid-template-columns: repeat(auto-fill, minmax(80px, 1fr)); gap: 8px; }
+.themes label { color-scheme: inherit; cursor: pointer; font-size: 12px; line-height: 1.25; text-align: center; color: var(--text); background: var(--page); border: 1px solid var(--line); border-radius: 7px; padding: 6px; }
 .themes label:has(:checked) { outline: 2px solid var(--accent); outline-offset: 2px; }
 .themes label:has(:focus-visible) { outline: 3px solid var(--accent); outline-offset: 2px; }
 .themes input, .accents input[type=radio] { position: absolute; opacity: 0; pointer-events: none; }
-.themes i { display: grid; gap: 4px; padding: 8px; margin-bottom: 7px; border-radius: 4px; background: var(--panel); border: 1px solid var(--line); }
-.themes b { height: 5px; border-radius: 3px; background: var(--dim); }
+.themes i { display: grid; gap: 3px; padding: 6px; margin-bottom: 5px; border-radius: 4px; background: var(--panel); border: 1px solid var(--line); }
+.themes b { height: 4px; border-radius: 3px; background: var(--dim); }
 .themes b:first-child { background: var(--twitch); width: 55%; }
 .themes b:last-child { background: var(--kick); width: 75%; }
 .accents { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
@@ -485,7 +493,16 @@ a { color: var(--link); }
   .chat[data-pos] #vsplit { cursor: row-resize; border-width: 1px 0; }
   .modlog { flex: none; }
   #setup-form { grid-template: "head" auto "nav" auto "body" minmax(0, 1fr) "foot" auto / minmax(0, 1fr); }
-  .set-nav { flex-direction: row; padding: 8px; border-right: 0; border-bottom: 1px solid var(--line); }
+  /* Die Kategorien liegen hinter dem Menue-Symbol und gleiten von links ueber den Inhalt */
+  #setup-form { overflow: hidden; }
+  #set-menu { display: grid; }
+  .set-nav { grid-area: body; justify-self: start; width: min(230px, 82%); z-index: 3; background: var(--solid); box-shadow: 6px 0 20px #0006; visibility: hidden; translate: -110% 0; }
+  .set-nav button { padding: 5px 12px; }
+  .menu .set-nav { visibility: visible; translate: 0 0; }
+  .an-settings .set-nav { transition: translate calc(.22s * var(--pace, 1)) cubic-bezier(.2, .8, .3, 1), visibility calc(.22s * var(--pace, 1)); }
+  #set-shade { grid-area: body; z-index: 2; background: #0007; }
+  .set-head { padding-left: 12px; }
+  .set-head h1 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }
 
 /* Streamer-Profile */
@@ -655,7 +672,9 @@ a { color: var(--link); }
   #composer { padding: 8px; }
   #target { flex: 1 1 100%; }
   .textbox { min-width: 80px; }
-  .set-head { padding-left: 12px; flex-wrap: wrap; }
+  .set-head { gap: 7px; }
+  .set-head h1 { font-size: 16px; }
+  .set-head #stream { font-size: 12px; padding: 6px 8px; white-space: nowrap; }
   .set-body { padding: 14px 12px; }
   #streamer-list li { grid-template-columns: 1fr; }
   .slider { grid-template-columns: minmax(0, 1fr) 34px; }
@@ -797,20 +816,102 @@ body:not(.an-dialogs) #tour-spot, body:not(.an-bars) #titlebar { transition: non
 .dock.view-chat main :is(#modes, .modlog), .dock label:has([name=side]) { display: none; }
 @media (max-width: 760px) { .dock.view-chat main[data-side=bottom]:not(.noside) { grid-template-rows: minmax(0, 1fr) 9px 60%; } }
 
+/* Suche in den Einstellungen */
+#set-search { flex: none; width: 100%; margin-bottom: 4px; padding: 6px 9px; font-size: 13px; }
+.set-nav.searching > :is([data-tab], span) { display: none; }
+#set-found { display: grid; gap: 2px; }
+.set-nav #set-found button { display: block; padding: 6px 9px; color: var(--text); line-height: 1.25; font-size: 13px; overflow-wrap: anywhere; }
+.set-nav #set-found button:is(:hover, :focus-visible) { background: var(--raised); }
+#set-found small { display: block; margin-top: 1px; color: var(--dim); font-size: 11.5px; }
+#set-found p { margin: 6px 9px; color: var(--dim); font-size: 13px; }
+.found { border-radius: 6px; animation: found 2.2s ease-out; }
+@keyframes found { 0%, 45% { background: color-mix(in srgb, var(--accent) 26%, transparent); box-shadow: 0 0 0 7px color-mix(in srgb, var(--accent) 26%, transparent); } 100% { background: transparent; box-shadow: 0 0 0 7px transparent; } }
+#place-path { margin: 0 0 8px; padding: 7px 10px; background: var(--page); border: 1px solid var(--line); border-radius: 5px; font-size: 13px; overflow-wrap: anywhere; }
+#place .row { margin: 0 0 10px; }
+.checks > b { display: block; font-size: 13.5px; margin-bottom: 7px; }
+.checks .check { margin-bottom: 5px; }
+details.more { margin: 2px 0 0; }
+details.more[open] > summary { margin-bottom: 10px; }
+.about { margin: 18px 0 0; display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 9px 16px; font-size: 13px; }
+.about dt { font-weight: 600; } .about dd { margin: 0; color: var(--dim); }
+#anim-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 0 22px; }
+/* Kleine Bilder an den Optionen, siehe SHOTS */
+/* Rechts neben jeder Option ihre Bilder, alle auf einer Linie. Im schmalen Fenster darunter. */
+.option { display: grid; grid-template-columns: minmax(0, 1fr) 264px; gap: 0 18px; align-items: start; margin-bottom: 16px; }
+.option > :first-child { margin-bottom: 0; }
+.shots { --shot-a: #ff8ac2; --shot-b: #6fc3ff; --shot-c: #7fe07a; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 8px; }
+@media (max-width: 760px) {
+  .option { grid-template-columns: minmax(0, 1fr); gap: 7px; margin-bottom: 20px; }
+  .shots { margin-left: 26px; max-width: 420px; }
+}
+:is([data-theme=light], [data-theme=xp], [data-theme=pastel]) .shots { --shot-a: #b81d6e; --shot-b: #0b62b0; --shot-c: #1d7a18; }
+.shot { display: block; padding: 0; border: 0; background: none; text-align: left; font-size: 12px; color: var(--dim); min-width: 0; }
+.shot > span:last-child:not(.shot-pic) { display: block; margin-top: 3px; }
+.shot-pic { display: flex; flex-direction: column; justify-content: flex-end; position: relative; height: 52px; overflow: hidden; padding: 3px 0; border: 1px solid var(--line); border-radius: 6px; background: var(--page); color: var(--text); font-size: 11px; line-height: 16px; }
+button.shot:hover:not(:disabled) .shot-pic { border-color: var(--dim); }
+button.shot.on { color: var(--text); font-weight: 600; }
+button.shot.on .shot-pic { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); font-weight: 400; }
+button.shot:disabled { opacity: .5; }
+.shot-pic i { font-style: normal; }
+.p-line { display: block; padding: 0 7px; white-space: nowrap; }
+.p-line.p-person { background: color-mix(in srgb, var(--accent) 20%, transparent); box-shadow: inset 3px 0 var(--accent); }
+.p-line.p-hit { background: var(--hit); }
+.p-line.p-me { background: color-mix(in srgb, var(--accent) 30%, transparent); box-shadow: inset 0 0 0 1px var(--accent); }
+.p-line.p-alt { background: var(--zebra); box-shadow: inset 0 0 0 20px color-mix(in srgb, var(--text) 5%, transparent); }
+.p-line .badge.pic { width: 14px; height: 14px; vertical-align: -3px; margin-right: 3px; }
+.p-chip, .p-me-chip, .p-warn { font-size: 9.5px; border-radius: 3px; padding: 0 3px; margin-right: 3px; }
+.p-chip { color: var(--dim); border: 1px solid var(--line); }
+.p-chip.mod { color: var(--warn); border-color: currentColor; }
+.p-me-chip { background: var(--accent); color: var(--on-accent); }
+.p-warn { background: var(--danger); color: var(--mark-text); }
+.p-face { display: inline-block; font-size: 14px; }
+.p-face.move { animation: shot-hop .7s ease-in-out infinite alternate; }
+@keyframes shot-hop { from { transform: translateY(1px) rotate(-12deg); } to { transform: translateY(-2px) rotate(12deg); } }
+#setup:not([open]) .p-face.move, [data-panel][hidden] .p-face.move { animation: none; }
+.p-type, .p-pop { margin: 0 6px; padding: 0 6px; border: 1px solid var(--line); border-radius: 4px; background: var(--raised); }
+.p-pop { margin-bottom: 2px; font-size: 9.5px; line-height: 12px; }
+.p-mouse { position: absolute; right: 14px; bottom: 20px; width: 9px; height: 14px; background: var(--text); clip-path: polygon(0 0, 100% 62%, 58% 66%, 80% 100%, 58% 100%, 38% 70%, 0 92%); }
+.p-run { position: absolute; right: 30px; bottom: 16px; color: var(--dim); font-size: 14px; }
+.p-stop { position: absolute; left: 50%; bottom: 3px; transform: translateX(-50%); white-space: nowrap; padding: 0 6px; border-radius: 4px; background: var(--warn); color: var(--mark-text); font-size: 9.5px; line-height: 14px; }
+.p-top { display: flex; align-items: center; gap: 5px; margin: -3px 0 auto; padding: 4px 7px; background: var(--panel); border-bottom: 1px solid var(--line); }
+.p-top .logo { width: 11px; height: 11px; margin: 0; }
+.p-top .logo.twitch { --c: var(--twitch); } .p-top .logo.kick { --c: var(--kick); }
+.p-stat { font-size: 9.5px; color: var(--dim); white-space: nowrap; }
+.p-task { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin: auto 0 -3px; padding: 4px 8px; background: var(--raised); border-top: 1px solid var(--line); }
+.p-app-logo { display: grid; gap: 1.5px; align-content: center; width: 14px; height: 14px; padding: 0 2.5px; border-radius: 3px; background: var(--accent); box-sizing: border-box; }
+.p-app-logo b { height: 1.5px; border-radius: 1px; background: #fff; } .p-app-logo b:nth-child(2) { width: 70%; }
+.p-app { position: absolute; inset: 4px; display: grid; gap: 3px; grid-template: "s v e" 1fr "s c e" 1fr / 0 1fr 0; }
+.p-video { grid-area: v; display: grid; place-content: center; border-radius: 3px; background: #000; color: #fff; font-size: 9px; }
+.p-rows { grid-area: c; display: grid; align-content: center; gap: 3px; padding: 0 5px; border-radius: 3px; background: var(--panel); border: 1px solid var(--line); overflow: hidden; }
+.p-bar { height: 2px; border-radius: 1px; background: var(--dim); } .p-bar:nth-child(2) { width: 60%; } .p-bar:nth-child(3) { width: 80%; }
+.p-side { display: none; border-radius: 3px; background: var(--accent); opacity: .75; }
+.p-app.chat-right { grid-template: "v c" 1fr / 1.6fr 1fr; } .p-app.chat-left { grid-template: "c v" 1fr / 1fr 1.6fr; }
+.p-app:is(.side-right, .side-left, .side-top, .side-bottom) .p-side { display: block; }
+.p-app.side-right { grid-template: "v s" 1fr "c s" 1fr / 1fr 24%; } .p-app.side-left { grid-template: "s v" 1fr "s c" 1fr / 24% 1fr; }
+.p-app.side-top { grid-template: "s" 10px "v" 1fr "c" 1fr / 1fr; } .p-app.side-bottom { grid-template: "v" 1fr "c" 1fr "s" 10px / 1fr; }
+.p-side { grid-area: s; }
+.p-app.chat-bottom:not([class*=side-]) { grid-template: "v" 1fr "c" 1fr / 1fr; }
+
 /* Quelle fuer den Stream: nur die Nachrichten, sonst alles durchsichtig oder weg. Neues steht unten. */
-.view-stream, .view-viewers, html:has(> :is(.view-stream, .view-viewers)), .view-stream :is(main, .chat, .chatcol, .logwrap, #log) { background: transparent !important; border: 0; }
+.view-stream, .view-viewers, .view-poll, html:has(> :is(.view-stream, .view-viewers, .view-poll)), .view-stream :is(main, .chat, .chatcol, .logwrap, #log) { background: transparent !important; border: 0; }
 .view-stream > :not(main), .view-stream main > :not(.chat), .view-stream .chat > :not(.chatcol), .view-stream .chatcol > :not(.logwrap), .view-stream .logwrap > :not(#log) { display: none !important; }
 .view-stream main { display: flex; }
 .view-stream .chat { flex: 1; }
 .view-stream #log { overflow: hidden; display: flex; flex-direction: column; padding: 0; outline: none; }
 .view-stream .clip { margin-top: auto; flex: none; }
-.view-stream .msg, .view-stream .msg:hover { background: var(--back); border: 0; padding: .16em .5em; color: var(--ink); line-height: 1.4; }
+.view-stream .msg, .view-stream .msg:hover { background: var(--back); border: 0; padding: .16em .5em; color: var(--ink); line-height: var(--lines, 1.4); letter-spacing: var(--letters, 0); }
+.view-stream .msg:not(:first-child) { margin-top: var(--gap, 0); }
+.f-bold .msg { font-weight: 700; } .f-bold .msg .name { font-weight: 800; }
+.f-italic :is(.msg, #viewers) { font-style: italic; }
+.f-underline .msg :is(.name, .body), .f-underline .msg.system, .f-underline #viewers > * { text-decoration: underline; text-underline-offset: .15em; }
+.f-upper :is(.msg, #viewers) { text-transform: uppercase; }
 .view-stream:not(.no-outline) .msg { text-shadow: 0 0 .08em #000, 0 .04em .1em #000, 0 .06em .2em #000c; }
 .view-stream:not(.no-outline) .msg .logo { filter: drop-shadow(0 0 .06em #000) drop-shadow(0 .04em .08em #000); }
 .view-stream .msg.event { background: linear-gradient(color-mix(in srgb, var(--gift) 30%, transparent) 0 0), var(--back); color: var(--ink); }
 .view-stream .msg .gift { text-shadow: none; }
 .view-stream .msg time, .view-stream .msg .badge { color: inherit; opacity: .8; }
 .view-stream .msg .badge { border-color: currentColor; }
+.view-stream .msg .badge.pic { opacity: 1; }
 .view-stream .msg .name { pointer-events: none; margin-right: .35em; }
 .view-stream .msg :is(time, .logo, .gift, .badge) { margin-right: .35em; }
 .view-stream.plain-names .msg .name { color: inherit !important; }
@@ -818,12 +919,13 @@ body:not(.an-dialogs) #tour-spot, body:not(.an-bars) #titlebar { transition: non
 .view-stream.no-time time, .view-stream.no-icons .msg .logo, .view-stream.no-badges .badge { display: none; }
 .view-stream .body::after { display: none !important; }
 /* Quelle "Zuschauer" */
-.view-viewers > :not(#viewers) { display: none !important; }
+.view-viewers > :not(#viewers), .view-poll > :not(#ballot) { display: none !important; }
 #viewers { flex: 1; display: flex; align-items: center; justify-content: flex-start; font-size: var(--chat); line-height: 1.2; color: var(--ink); font-variant-numeric: tabular-nums; }
 #viewers[hidden] { display: none !important; }
 #viewers.at-center { justify-content: center; }
 #viewers.at-right { justify-content: flex-end; }
-#viewers > * { background: var(--back); padding: .18em .28em; white-space: nowrap; font-weight: 600; }
+#viewers > * { background: var(--back); padding: .18em .28em; white-space: nowrap; font-weight: 400; letter-spacing: var(--letters, 0); }
+.f-bold #viewers > * { font-weight: 600; }
 #viewers > :first-child { border-radius: .25em 0 0 .25em; padding-left: .45em; }
 #viewers > :last-child { border-radius: 0 .25em .25em 0; padding-right: .45em; }
 #viewers > :only-child { border-radius: .25em; }
@@ -832,6 +934,24 @@ body:not(.an-dialogs) #tour-spot, body:not(.an-bars) #titlebar { transition: non
 .no-icons #viewers .logo { display: none; }
 body:not(.no-outline) #viewers { text-shadow: 0 0 .08em #000, 0 .04em .1em #000, 0 .06em .2em #000c; }
 body:not(.no-outline) #viewers .logo { filter: drop-shadow(0 0 .06em #000) drop-shadow(0 .04em .08em #000); }
+
+/* Quelle "Umfrage" */
+#ballot { width: 100%; padding: .55em .7em .6em; background: var(--back); color: var(--ink); border-radius: .4em; font-size: var(--chat); line-height: 1.3; letter-spacing: var(--letters, 0); }
+#ballot.at-center { margin: auto 0; } #ballot.at-bottom { margin-top: auto; }
+#ballot h1 { margin: 0 0 .45em; font-size: 1.12em; line-height: 1.2; overflow-wrap: anywhere; }
+#ballot ol { list-style: none; margin: 0; padding: 0; display: grid; gap: .3em; }
+#ballot li { position: relative; display: flex; align-items: baseline; gap: .5em; padding: .22em .55em; border-radius: .28em; overflow: hidden; background: color-mix(in srgb, var(--ink) 14%, transparent); }
+#ballot li > :not(i) { position: relative; }
+#ballot li i { position: absolute; inset: 0 auto 0 0; background: color-mix(in srgb, var(--bar) 62%, transparent); }
+#ballot li.top i { background: var(--bar); }
+#ballot li span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+#ballot li em { font-style: inherit; font-variant-numeric: tabular-nums; white-space: nowrap; }
+#ballot.done li:not(.top) { opacity: .6; }
+#ballot p { margin: .5em 0 0; font-size: .72em; opacity: .85; font-variant-numeric: tabular-nums; }
+#ballot.glide { transition: opacity .45s, translate .45s cubic-bezier(.2, .8, .3, 1), visibility .45s; } #ballot.glide li i { transition: width .45s cubic-bezier(.2, .8, .3, 1); } #ballot.glide li { transition: opacity .45s; }
+#ballot.gone { opacity: 0; visibility: hidden; } #ballot.glide.gone { translate: 0 -.6em; }
+.f-bold #ballot { font-weight: 600; } .f-italic #ballot { font-style: italic; } .f-upper #ballot { text-transform: uppercase; } .f-underline #ballot :is(h1, span) { text-decoration: underline; text-underline-offset: .15em; }
+body:not(.no-outline) #ballot { text-shadow: 0 0 .08em #000, 0 .04em .1em #000, 0 .06em .2em #000c; }
 
 /* Startbild: Das Logo erscheint, seine drei Zeilen gleiten wie Chatnachrichten herein, dann gibt es den Chat frei.
    Es sperrt nichts, die Titelleiste liegt darueber. */
@@ -851,3 +971,119 @@ body:not(.no-outline) #viewers .logo { filter: drop-shadow(0 0 .06em #000) drop-
 #foldline .count.stats { gap: 2px; }
 #foldline .count.stats svg { width: 11px; height: 11px; }
 #foldline .count.stats :is(svg:nth-of-type(2), span) { margin-left: 3px; }
+
+/* ---------- Besondere Designs ----------
+   Zuerst die Farben, sie gelten auch fuer die Kacheln im Tab Design. Was mit :root beginnt, veraendert nur das ganze Fenster.
+   Nie etwas ueber das Video legen: Twitch haelt es sonst an. */
+@font-face { font-family: "MultiChat Pixel"; src: url("/pixel.ttf"); } /* selbst gezeichnet, siehe pixelschrift.py */
+
+[data-theme=pixel] {
+  --page: #1a1c2c; --bg: #1a1c2c; --panel: #262b44; --solid: #262b44; --raised: #333c5c; --line: #5a6988;
+  --text: #f4f4f4; --dim: #a9b8d0; --hit: #5a4a1c; --zebra: #21243a; --twitch: #b98cff; --youtube: #ff6d67; --danger: #ff8d85; --link: #73eff7;
+}
+:root[data-theme=pixel] body, .themes [data-theme=pixel] { font-family: "MultiChat Pixel", Consolas, monospace; }
+:root[data-theme=pixel] body { font-size: 15.5px; line-height: 1.35; }
+:root[data-theme=pixel] :is(#log, #font-sample) { font-size: calc(var(--chat, 14px) * 1.12); }
+:root[data-theme=pixel] *, .themes [data-theme=pixel] * { border-radius: 0 !important; }
+:root[data-theme=pixel] :is(button, input, select, textarea):not(.tb-buttons *, .set-nav *, .name, .shot, .t-reply, .tools *) { border-width: 2px; }
+:root[data-theme=pixel] :is(.top-actions button, .set-foot button, .set-head button, #send, .send button, #streamer, button.primary) { box-shadow: inset -2px -2px #0005, inset 2px 2px #fff2; }
+:root[data-theme=pixel] :is(.top-actions button, .set-foot button, .set-head button, #send, button.primary):active { box-shadow: inset 2px 2px #0006; }
+:root[data-theme=pixel] :is(dialog, #picker, #suggest, #streamer-menu, .toast) { border-width: 3px; box-shadow: 6px 6px #000a; }
+:root[data-theme=pixel] :is(header, .set-head) { border-bottom-width: 3px; }
+:root[data-theme=pixel] .set-foot { border-top-width: 3px; }
+:root[data-theme=pixel] :is(img, .logo) { image-rendering: pixelated; }
+:root[data-theme=pixel] :focus-visible { outline-offset: 0; }
+
+[data-theme=xp] {
+  --page: #ffffff; --bg: #ffffff; --panel: #ece9d8; --solid: #ece9d8; --raised: #ffffff; --line: #aca899;
+  --text: #000000; --dim: #55534a; --link: #0033cc; --hit: #ffffcc; --zebra: #f3f6fd;
+  --xp-top: linear-gradient(#fafaf5, #ece9d8 60%, #ddd9c3); --xp-button: linear-gradient(#fff, #ecebe5 86%, #d8d0c4); --xp-edge: #003c74; --xp-field: #7f9db9;
+  --xp-ink: #000; --xp-chosen: #0c327d; --xp-track: #f3f1e8; --xp-thumb: linear-gradient(90deg, #c8d6fb, #b9cbf3);
+}
+[data-theme=xpdark] {
+  --page: #1d1e22; --bg: #1d1e22; --panel: #2d2f35; --solid: #2d2f35; --raised: #27292e; --line: #4d515c;
+  --text: #f0f0ee; --dim: #b0b4bf; --link: #8db8ff; --hit: #4a4316; --zebra: #23252b; --twitch: #b98cff; --youtube: #ff6d67; --danger: #ff8a80;
+  --xp-top: linear-gradient(#41444c, #2d2f35 60%, #25272c); --xp-button: linear-gradient(#4b4f59, #383b43 86%, #2b2d33); --xp-edge: #6f86b8; --xp-field: #5b6f94;
+  --xp-ink: #f0f0ee; --xp-chosen: #ffffff; --xp-track: #25272c; --xp-thumb: linear-gradient(90deg, #4a68ad, #3f5a99);
+}
+:root:is([data-theme=xp], [data-theme=xpdark]) body, .themes :is([data-theme=xp], [data-theme=xpdark]) { font-family: Tahoma, "Segoe UI", sans-serif; }
+:root:is([data-theme=xp], [data-theme=xpdark]) #titlebar { background: linear-gradient(#0997ff, #0053ee 9%, #0050ee 24%, #0066ff 88%, #0066ff 93%, #005bff 95%, #003dd7 96%); color: #fff; font-weight: 700; text-shadow: 1px 1px #0f1089; border-radius: 8px 8px 0 0; }
+:root:is([data-theme=xp], [data-theme=xpdark]) #titlebar .count { color: #fff; }
+:root:is([data-theme=xp], [data-theme=xpdark]) #titlebar .logo { fill: #fff; }
+:root:is([data-theme=xp], [data-theme=xpdark]) body:not(.linux) .tb-buttons { gap: 3px; padding: 5px 6px 5px 0; }
+:root:is([data-theme=xp], [data-theme=xpdark]) body:not(.linux) .tb-buttons button { width: 24px; border: 1px solid #fff; border-radius: 4px; background: radial-gradient(circle at 90% 90%, #0054e9 0%, #2263d5 55%, #4479e4 70%, #a3bbec 90%, #fff 100%); color: #fff; }
+:root:is([data-theme=xp], [data-theme=xpdark]) body:not(.linux) .tb-buttons button:hover { filter: brightness(1.15); }
+:root:is([data-theme=xp], [data-theme=xpdark]) body:not(.linux) .tb-buttons button[data-win=close] { background: radial-gradient(circle at 90% 90%, #cc4600 0%, #dc6527 55%, #cd7546 70%, #ffccb2 90%, #fff 100%); }
+:root:is([data-theme=xp], [data-theme=xpdark]) body:not(.linux) .tb-buttons svg { stroke-width: 1.8; }
+:root:is([data-theme=xp], [data-theme=xpdark]) header { background: var(--xp-top); }
+:root:is([data-theme=xp], [data-theme=xpdark]) :is(button, select):not(.tb-buttons *, .set-nav *, .name, .shot, .tools *, .primary, .armed, .swatch, #toggle-side, #fold, #fold-mod, #picker *, #streamer-menu *, .logtabs *) { background-color: var(--panel); background-image: var(--xp-button); border-color: var(--xp-edge); border-radius: 3px; }
+:root:is([data-theme=xp], [data-theme=xpdark]) :is(input:not([type]), input[type=text], input[type=search], input[type=password], input[type=number]) { border-color: var(--xp-field); border-radius: 0; }
+:root:is([data-theme=xp], [data-theme=xpdark]) :is(.top-actions button, .set-foot button, .set-head button, .row button):hover:not(.primary) { box-shadow: inset 0 0 0 2px #fbca6a; }
+:root:is([data-theme=xp], [data-theme=xpdark]) :is(#send, #setup-save) { background: linear-gradient(#7ac57a, #3c8d3c 45%, #2f7d2f 80%, #4d9d4d); border-color: #1f5c1f; border-radius: 5px; color: #fff; text-shadow: 1px 1px #1b4d1b; }
+:root:is([data-theme=xp], [data-theme=xpdark]) #send svg { filter: drop-shadow(1px 1px #1b4d1b); }
+:root:is([data-theme=xp], [data-theme=xpdark]) aside { background: linear-gradient(#4672c4, #4055b8); --dim: #e8eeff; --text: #ffffff; --line: #a9bff0; --raised: #3350a8; --panel: #3f5fb8; --link: #ffffff; color: #fff; --danger: #ffd9d2; --warn: #fff0b8; --twitch: #e6d5ff; --kick: #c9ffb4; --youtube: #ffd2cd; --tiktok: #c9fbff; }
+:root:is([data-theme=xp], [data-theme=xpdark]) aside button:not(.logtabs *, .name, .armed) { color: var(--xp-ink); }
+:root:is([data-theme=xp], [data-theme=xpdark]) .set-head { background: linear-gradient(#0997ff, #0053ee 9%, #0050ee 24%, #0066ff 88%, #003dd7); color: #fff; text-shadow: 1px 1px #0f1089; border-bottom: 0; }
+:root:is([data-theme=xp], [data-theme=xpdark]) .set-head button { color: var(--xp-ink); text-shadow: none; }
+:root:is([data-theme=xp], [data-theme=xpdark]) .set-nav { background: linear-gradient(#4672c4, #4055b8); }
+:root:is([data-theme=xp], [data-theme=xpdark]) .set-nav > span, :root:is([data-theme=xp], [data-theme=xpdark]) #set-found :is(button, small, p) { color: #fff; }
+:root:is([data-theme=xp], [data-theme=xpdark]) .set-nav #set-found button:is(:hover, :focus-visible) { background: #ffffff2e; }
+:root:is([data-theme=xp], [data-theme=xpdark]) .set-nav button { color: #fff; border-radius: 3px; }
+:root:is([data-theme=xp], [data-theme=xpdark]) .set-nav button[aria-current=true] { background: var(--page); color: var(--xp-chosen); box-shadow: none; }
+:root:is([data-theme=xp], [data-theme=xpdark]) #setup { border: 3px solid #0055e5; border-radius: 8px 8px 0 0; }
+:root:is([data-theme=xp], [data-theme=xpdark]) :is(dialog, #picker, #suggest, #streamer-menu):not(#setup, #tour) { border-color: #0055e5; border-radius: 6px 6px 0 0; }
+:root:is([data-theme=xp], [data-theme=xpdark]) ::-webkit-scrollbar { width: 16px; height: 16px; }
+:root:is([data-theme=xp], [data-theme=xpdark]) ::-webkit-scrollbar-track { background: var(--xp-track); }
+:root:is([data-theme=xp], [data-theme=xpdark]) ::-webkit-scrollbar-thumb { border: 1px solid var(--xp-track); border-radius: 3px; background: var(--xp-thumb) border-box; }
+:root:is([data-theme=xp], [data-theme=xpdark]) ::-webkit-scrollbar-thumb:hover { background: var(--xp-thumb) border-box; filter: brightness(1.1); }
+
+[data-theme=neon] {
+  --page: #150a2e; --bg: #150a2e; --panel: #22103f; --solid: #22103f; --raised: #35195c; --line: #5c2d91;
+  --text: #f7ecff; --dim: #bfa3e0; --hit: #57204f; --zebra: #1b0e39; --twitch: #c79bff; --link: #35f2ff; --danger: #ff6b8b; --warn: #ffd166;
+}
+:root[data-theme=neon] :is(#titlebar, header) { background: linear-gradient(90deg, #2a0f4d, #45135f 50%, #14305f); }
+:root[data-theme=neon] header { border-bottom: 2px solid; border-image: linear-gradient(90deg, #ff2e97, #a855f7, #35f2ff) 1; }
+:root[data-theme=neon] #titlebar > span { color: #ff8fd0; text-shadow: 0 0 8px #ff2e97; font-weight: 600; }
+:root[data-theme=neon] .chatcol { background: linear-gradient(#150a2e 55%, #33104d); }
+:root[data-theme=neon] .logwrap { background: none; }
+:root[data-theme=neon] :is(.top-actions button, #streamer, .filters select):hover { border-color: #35f2ff; box-shadow: 0 0 9px #35f2ff80; }
+:root[data-theme=neon] button.primary { box-shadow: 0 0 12px color-mix(in srgb, var(--accent) 65%, transparent); }
+:root[data-theme=neon] :is(input, select):focus-visible { box-shadow: 0 0 12px color-mix(in srgb, var(--accent) 60%, transparent); }
+:root[data-theme=neon] dialog:not(#tour) { border-color: #ff2e97; box-shadow: 0 0 32px #ff2e9766, 0 0 90px #35f2ff33; }
+:root[data-theme=neon] .set-head h1 { color: #ff9fd8; text-shadow: 0 0 12px #ff2e97; }
+:root[data-theme=neon] .set-nav button[aria-current=true] { background: linear-gradient(90deg, #6b1f7a, #35195c); }
+
+[data-theme=terminal] {
+  --page: #050805; --bg: #050805; --panel: #081008; --solid: #0a140a; --raised: #0f1f0f; --line: #1f5c2a;
+  --text: #58f07a; --dim: #3fa85a; --hit: #2f3a08; --zebra: #0a120a; --twitch: #b795ff; --link: #7dffb0; --danger: #ff7a5c; --warn: #ffc94d;
+}
+:root[data-theme=terminal] body, .themes [data-theme=terminal] { font-family: "Cascadia Mono", Consolas, "DejaVu Sans Mono", monospace; }
+:root[data-theme=terminal] body { font-size: 13px; }
+:root[data-theme=terminal] :is(#log, #font-sample) { font-size: calc(var(--chat, 14px) * .95); }
+:root[data-theme=terminal] *, .themes [data-theme=terminal] * { border-radius: 0 !important; }
+:root[data-theme=terminal] #log { background: repeating-linear-gradient(#0000 0 2px, #58f07a08 2px 3px); }
+:root[data-theme=terminal] :is(button, select):not(.tb-buttons *, .primary, .armed, .name, .shot, .swatch, .tools *) { background-color: transparent; }
+:root[data-theme=terminal] :is(button, select):not(.tb-buttons *, .primary, .armed, .name, .shot, .swatch, .tools *):hover { background-color: var(--raised); border-color: var(--text); }
+:root[data-theme=terminal] .set-body h2::before { content: "> "; color: var(--dim); }
+:root[data-theme=terminal] dialog:not(#tour) { border: 1px solid var(--text); }
+
+[data-theme=pastel] {
+  --page: #fffafc; --bg: #fffafc; --panel: #f7ecf7; --solid: #f7ecf7; --raised: #ffffff; --line: #e2cde6;
+  --text: #45364f; --dim: #75617f; --hit: #ffefc2; --zebra: #fcf2f8; --twitch: #7d4fd6; --link: #8a3fb0;
+}
+:root[data-theme=pastel] :is(#titlebar, header) { background: linear-gradient(90deg, #fde3ee, #ece4fb 50%, #dcf0fa); }
+:root[data-theme=pastel] :is(button, input, select):not(.tb-buttons *, .name, .shot, .tools *, .swatch, #toggle-side, #fold, #fold-mod, [type=checkbox], [type=radio], [type=color], [type=range]) { border-radius: 12px; }
+:root[data-theme=pastel] :is(dialog:not(#tour), #picker, #suggest, #streamer-menu) { border-radius: 18px; box-shadow: 0 16px 50px #b58cc040; }
+:root[data-theme=pastel] aside { background: linear-gradient(#f7ecf7, #e9f3fb); }
+:root[data-theme=pastel] .set-nav { background: #fdf5fa; }
+:root[data-theme=pastel] .shot-pic { border-radius: 10px; }
+:root[data-theme=xpdark] :is(aside, .set-nav) { background: linear-gradient(#27437f, #232f66); }
+:root[data-theme=xpdark] aside { --raised: #1d2c5c; --panel: #24386f; --line: #5a76bd; }
+:root:is([data-theme=xp], [data-theme=pastel]) #modmode[aria-pressed=true] { color: var(--text); }
+:root[data-theme=xpdark] #modmode[aria-pressed=true] { color: var(--text); }
+:root[data-theme=xpdark] #modmode[aria-pressed=true] svg { color: var(--accent); }
+:root:is([data-theme=xp], [data-theme=pastel]) #modmode[aria-pressed=true] svg { color: color-mix(in srgb, var(--accent) 70%, #000); }
+@media (max-width: 420px) { /* breitere Schriften: der Titel der Einstellungen soll ganz zu lesen sein */
+  :root:is([data-theme=pixel], [data-theme=xp], [data-theme=xpdark], [data-theme=terminal]) .set-head h1 { font-size: 13.5px; }
+  :root:is([data-theme=pixel], [data-theme=xp], [data-theme=xpdark], [data-theme=terminal]) .set-head #stream { font-size: 10.5px; padding: 6px; }
+}
