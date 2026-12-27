@@ -282,6 +282,7 @@ body:not(.nomod) .msg.insulting:not(.me) { background: color-mix(in srgb, var(--
 /* Subs in der Farbe der Plattform, Bits und Kicks golden */
 .msg.event { --gift: var(--c); background: color-mix(in srgb, var(--gift) 17%, transparent); box-shadow: inset 3px 0 var(--gift); color: var(--text); font-style: normal; }
 .msg.event.coins { --gift: var(--warn); }
+.msg.event.points { --gift: var(--link); }
 .msg.event:hover { background: color-mix(in srgb, var(--gift) 26%, transparent); }
 .gift { font-size: .79em; font-weight: 700; font-style: normal; color: var(--mark-text); background: var(--gift); border-radius: 3px; padding: 1px 6px; margin-right: 6px; white-space: nowrap; }
 /* Knoepfe an einer Nachricht: kleine Symbole rechts in ihrer letzten Zeile. Ist daneben zu wenig frei (.tight, siehe fitTools),
@@ -333,6 +334,7 @@ h2 { font-size: 13px; margin: 0 0 8px; color: var(--dim); font-weight: 600; }
 .an-bars #tab-bar { transition: translate calc(.24s * var(--pace, 1)) cubic-bezier(.2, .7, .3, 1), width calc(.24s * var(--pace, 1)) cubic-bezier(.2, .7, .3, 1); }
 .entry.event { --gift: var(--c); padding: 6px 8px; background: color-mix(in srgb, var(--gift) 14%, transparent); }
 .entry.event.coins { --gift: var(--warn); }
+.entry.event.points { --gift: var(--link); }
 .entry .logo { width: 14px; height: 14px; margin: 0 5px 0 2px; }
 .entry { padding: 4px 0 4px 8px; border-left: 3px solid var(--c); margin-bottom: 5px; overflow-wrap: anywhere; }
 .entry time, .empty { color: var(--dim); }

@@ -185,7 +185,7 @@ function showMuted() {
   $("no-muted").hidden = prefs.muted.length > 0;
   if (card) card.showMute?.();
 }
-if (VIEW === "events") lines.dataset.empty = tr("Subs, Bits, Kicks und Raids erscheinen hier.");
+if (VIEW === "events") lines.dataset.empty = tr("Subs, Bits, Kicks, Kanalpunkte und Raids erscheinen hier.");
 const matches = (m) => {
   const q = $("search").value.trim().toLowerCase(), f = $("filter").value;
   if (STREAM && !m.system && streamOpts.users.includes((m.raw?.name ?? m.name).toLowerCase())) return false;
@@ -474,6 +474,7 @@ const system = (room, text, extra) => push({ room, system: true, text, time: Dat
 const subs = (n) => ({ event: "sub", label: "★ " + (n > 1 ? tr("{0} Subs", n) : "Sub") });
 const raid = (n) => ({ event: "raid", label: "➜ Raid" + (n > 0 ? " " + n : ""), quiet: true });
 const coins = (n, what) => ({ event: "coins", label: `◆ ${n} ${what}` });
+const points = () => ({ event: "points", label: "● " + tr("Kanalpunkte") });
 
 // Loeschen, Timeout und Bann brauchen einen zweiten Klick, damit im schnellen Chat nichts schiefgeht.
 function sureButton(label, run, props = {}) {
@@ -816,7 +817,7 @@ function addLog(kind, make) {
   }
 }
 function clearLogs() {
-  const text = { modlog: tr("Bans, Timeouts und gelöschte Nachrichten erscheinen hier."), eventlog: tr("Subs, Bits, Kicks und Raids erscheinen hier."), bothlog: tr("Mod-Aktionen und Events erscheinen hier zusammen.") };
+  const text = { modlog: tr("Bans, Timeouts und gelöschte Nachrichten erscheinen hier."), eventlog: tr("Subs, Bits, Kicks, Kanalpunkte und Raids erscheinen hier."), bothlog: tr("Mod-Aktionen und Events erscheinen hier zusammen.") };
   for (const id in text) $(id).replaceChildren(el("p", { class: "empty" }, text[id]));
 }
 // Dieselben Events wie im eigenen Dock von OBS
@@ -1373,6 +1374,7 @@ async function needInsults() {
 }
 function forStream(m) {
   if (COUNTER || BALLOT) return false;
+  if (m.event === "points") m.event = m.label = ""; // eingeloeste Kanalpunkte gehoeren nicht in die Einblendung
   if (m.system && !m.event || m.event && m.system && !streamOpts.events) return false;
   if (streamOpts.commands && !m.system && /^!\S/.test(m.text)) return false;
   if (streamOpts.fade && !m.demo && Date.now() - m.time > streamOpts.fade * 1000) return false;
@@ -2451,7 +2453,8 @@ function onTwitch(line, ws, room) {
       if (+t.bits > 0) { parts = withoutCheers(parts, +t.bits); text = parts.map((p) => p.alt ?? p).join("").trim(); }
       push({ room, id: t.id, userId: t["user-id"], login: m.prefix.split("!")[0], name: t["display-name"] || m.prefix.split("!")[0],
         color: t.color, badges, text, parts, time: +t["tmi-sent-ts"] || Date.now(),
-        ...(+t.bits > 0 ? coins(+t.bits, "Bits") : {}),
+        // Belohnungen ohne Text stehen bei Twitch nicht im Chat, und den Namen der Belohnung verraet Twitch hier nicht
+        ...(+t.bits > 0 ? coins(+t.bits, "Bits") : t["custom-reward-id"] || t["msg-id"] === "highlighted-message" ? points() : {}),
         to: t["reply-parent-user-login"], quote: t["reply-parent-msg-id"] ? `${t["reply-parent-display-name"]}: ${t["reply-parent-msg-body"]}` : "" });
       break;
     }
@@ -2541,12 +2544,13 @@ function onKick(raw, ws, info, room) {
   const e = JSON.parse(raw), d = typeof e.data === "string" ? JSON.parse(e.data || "{}") : e.data || {};
   const user = (u) => ({ room, platform: "kick", userId: String(u.id), name: u.username });
   const kind = e.event.split("\\").pop();
-  if (/^channel/.test(e.channel) && !/^(pusher|KicksGifted)/.test(kind)) return; // den Rest gibt es schon im Chat
+  // Auf den Nebenkanaelen zaehlt nur, was im Chat-Kanal fehlt
+  if (/^channel/.test(e.channel) && !/^(pusher|KicksGifted)/.test(kind) || /^chatroom_/.test(e.channel) && !/^(pusher|RewardRedeemed|GiftedSubscriptions)/.test(kind)) return;
   if (kind === "ChatMessageEvent") lagging(d, info, room);
   switch (kind) {
     case "pusher:connection_established":
-      // Kicks kommen nicht im Chat an, sondern auf dem Kanal des Streamers
-      for (const c of [`chatrooms.${info.room}.v2`, `chatrooms.${info.room}`, `channel_${info.id}`, `channel.${info.id}`]) ws.send(JSON.stringify({ event: "pusher:subscribe", data: { auth: "", channel: c } }));
+      // Kicks kommen auf dem Kanal des Streamers an (Kanal-ID, nicht Nutzer-ID), Kanalpunkte und verschenkte Subs auf chatroom_
+      for (const c of [`chatrooms.${info.room}.v2`, `chatrooms.${info.room}`, `chatroom_${info.room}`, ...(info.channel ? [`channel_${info.channel}`] : [])]) ws.send(JSON.stringify({ event: "pusher:subscribe", data: { auth: "", channel: c } }));
       break;
     case "pusher_internal:subscription_succeeded": setRoom(room, { live: true }); break;
     case "pusher:error": // Schluessel abgelaufen: Zugang neu holen statt denselben zu wiederholen
@@ -2569,7 +2573,11 @@ function onKick(raw, ws, info, room) {
     case "UserUnbannedEvent": modlog(room, tr("{0} entsperrt{1}", d.user.username, d.unbanned_by?.username ? tr(" durch ") + d.unbanned_by.username : "")); break;
     case "ChatroomClearEvent": strike(room, () => true, tr("geleert")); modlog(room, tr("Chat geleert")); break;
     case "SubscriptionEvent": system(room, tr("{0} hat abonniert{1}", d.username, d.months ? tr(" ({0} Monate)", d.months) : ""), subs()); break;
-    case "GiftedSubscriptionsEvent": system(room, tr("{0} verschenkt {1} Subs", d.gifter_username, d.gifted_usernames?.length || ""), subs(d.gifted_usernames?.length)); break;
+    case "GiftedSubscriptionsEvent": {
+      const n = d.gifted_total || d.gifted_usernames?.length; // grosse Geschenke kommen in mehreren Teilen mit derselben Kennung
+      system(room, tr("{0} verschenkt {1} Subs", d.gifter_username, n || ""), { ...subs(n), ...(d.correlation_id ? { id: "gift" + d.correlation_id } : {}) }); break;
+    }
+    case "RewardRedeemedEvent": system(room, plainKick([tr("{0} löst „{1}“ ein", d.username, d.reward_title), d.user_input].filter(Boolean).join(": ")), points()); break;
     case "KicksGifted": {
       const g = d.gift || {}, s = d.sender || {}, amount = +(g.amount ?? d.amount);
       if (!(amount > 0)) break;

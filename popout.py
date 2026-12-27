@@ -52,7 +52,7 @@ HOOK = r"""(() => {
     for (const l of data.split("\n")) {
       if (!l.includes('"push"')) continue;
       const p = JSON.parse(l).push, d = p?.pub?.data;
-      if (d?.event && /^(chatrooms|channel)/.test(p.channel)) put(JSON.stringify({ event: d.event, channel: p.channel, data: d.data }));
+      if (d?.event && /^(chatroom|channel)/.test(p.channel)) put(JSON.stringify({ event: d.event, channel: p.channel, data: d.data }));
     }
   };
   window.WebSocket = new Proxy(WebSocket, { construct(target, args) {
