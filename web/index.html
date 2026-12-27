@@ -15,6 +15,7 @@
   <span>MultiChat</span>
   <div class="tb-buttons" id="tb-left"></div>
   <div class="tb-buttons" id="tb-right">
+    <button id="reload" aria-label="Neu laden" title="Neu laden (F5): Video, Chats und Kanalliste. Die Nachrichten bleiben"><svg viewBox="0 0 10 10"><path d="M8.7 2.6A4.4 4.4 0 1 0 9.4 5M9 0v2.8H6.2"/></svg></button>
     <button id="full" aria-pressed="false"><svg viewBox="0 0 10 10"><path class="one" d="M0 3V0h3M7 0h3v3M10 7v3H7M3 10H0V7"/><path class="two" d="M3 0v3H0M10 3H7V0M7 10V7h3M0 7h3v3"/></svg></button>
     <button data-win="min" aria-label="Minimieren" title="Minimieren"><svg viewBox="0 0 10 10"><path d="M0 5h10"/></svg></button>
     <button data-win="max" aria-label="Maximieren" title="Maximieren"><svg viewBox="0 0 10 10"><path class="one" d="M.5.5h9v9h-9z"/><path class="two" d="M.5 2.5h7v7h-7zM2.5 2.5v-2h7v7h-2"/></svg></button>
@@ -22,8 +23,8 @@
   </div>
 </div>
 <header>
-  <button id="streamer" aria-haspopup="menu" aria-expanded="false" title="Streamer wechseln"></button>
-  <div id="streamer-menu" role="menu" aria-label="Streamer wechseln" hidden></div>
+  <button id="open-people" class="icon" aria-controls="people" aria-expanded="false" aria-label="Kanalliste" title="Kanalliste: Favoriten und wem du folgst"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5h14M3 10h14M3 15h14"/></svg></button>
+  <div id="streamer"></div>
   <div id="conns"><div id="stats" class="conn" role="img" hidden><span></span><span></span><span></span></div></div>
   <div class="filters">
     <select id="video" aria-label="Stream anzeigen"></select>
@@ -104,6 +105,12 @@
     </section>
   </aside>
 </main>
+<section id="people" aria-label="Kanalliste" hidden>
+  <div class="people-head"><h2>Kanäle</h2><button type="button" id="people-close" class="icon" aria-label="Schließen" title="Schließen"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15"/></svg></button></div>
+  <input id="people-search" type="search" placeholder="Kanal suchen, auch live" aria-label="Kanal suchen, auch live auf Twitch, Kick und YouTube" autocomplete="off" spellcheck="false">
+  <div id="people-body"><div id="people-list"></div><div id="people-notes"></div></div>
+  <button type="button" id="people-add">Streamer hinzufügen</button>
+</section>
 
 <div id="toasts" role="status"></div>
 
@@ -169,6 +176,7 @@
     <nav class="set-nav" id="set-nav" aria-label="Abschnitte">
       <input id="set-search" type="search" placeholder="Suchen" aria-label="Einstellungen durchsuchen" autocomplete="off" spellcheck="false">
       <div id="set-found" role="status" hidden></div>
+      <button type="button" data-tab="general">Allgemein</button>
       <button type="button" data-tab="channels">Streamer</button>
       <span>Ansicht</span>
       <button type="button" data-tab="chat">Chat</button>
@@ -179,7 +187,6 @@
       <button type="button" data-tab="kick" class="kick">Kick <i class="dot"></i></button>
       <button type="button" data-tab="youtube" class="youtube">YouTube <i class="dot"></i></button>
       <span>Programm</span>
-      <button type="button" data-tab="general">Allgemein</button>
       <button type="button" data-tab="obs" class="win-only">OBS</button>
       <button type="button" data-tab="backup">Backup</button>
       <button type="button" data-tab="updates">Updates</button>
@@ -190,8 +197,9 @@
 
       <section data-panel="channels">
         <h2>Streamer</h2>
-        <p class="hint">Je Streamer ein Profil, trag nur die Plattformen ein, die er nutzt. Oben links im Fenster wechselst du zwischen ihnen. Mit den Pfeilen legst du ihre Reihenfolge fest. Zum Mitlesen reicht das, zum Schreiben und Moderieren meldest du dich bei der Plattform an.</p>
+        <p class="hint">Je Streamer ein Profil, trag nur die Plattformen ein, die er nutzt. Hier stehen deine Favoriten, ein Klick auf den Namen klappt sie auf und zu. Den Stern vergibst du in der Kanalliste, die sich oben links öffnet. Mit den Pfeilen legst du ihre Reihenfolge fest. Zum Mitlesen reicht das, zum Schreiben und Moderieren meldest du dich bei der Plattform an.</p>
         <ul id="streamer-list"></ul>
+        <p class="hint" id="more-streamers" hidden><span id="more-text"></span> <button type="button" id="more-open">Kanalliste öffnen</button></p>
         <button type="button" id="add-streamer">Streamer hinzufügen</button>
         <p class="hint" id="tiktok-note">TikTok geht nur zum Mitlesen und inoffiziell: MultiChat öffnet dafür die Live-Seite unsichtbar im Hintergrund, ohne Anmeldung. Das braucht etwas Leistung und kann ausfallen, wenn TikTok etwas ändert.</p>
       </section>
@@ -210,6 +218,10 @@
             <select name="profile"><option value="lowest">Sehr niedrig</option><option value="low">Niedrig</option><option value="medium">Mittel</option><option value="high">Hoch (empfohlen für moderne Geräte)</option><option value="custom">Benutzerdefiniert</option></select>
             <small id="profile-text"></small>
           </label>
+          <div class="field app-only" role="radiogroup" aria-labelledby="fps-name"><span id="fps-name">Bildrate</span>
+            <div class="seg"><label><input type="radio" name="fps" value="30"><span>30 FPS</span></label><label><input type="radio" name="fps" value="60"><span>60 FPS</span></label><label><input type="radio" name="fps" value="0"><span>Unbegrenzt</span></label></div>
+            <small id="fps-text"></small>
+          </div>
           <label class="check"><input type="checkbox" name="stats"><span>Auslastung oben anzeigen<small>Prozessor, Arbeitsspeicher und Nachrichten pro Sekunde.</small></span></label>
           <details class="more"><summary>Arbeitsspeicher begrenzen</summary>
           <label class="field">Arbeitsspeicher höchstens (MB)<input name="ram" type="number" min="300" max="64000" step="50" placeholder="Automatisch"><small>Leer ist für fast alle richtig. Mit einem Wert kürzt MultiChat erst den Verlauf, dann stehen Emotes still.</small><small><b>Mindestens 400 MB ohne Video, 800 MB mit Video.</b></small></label>
@@ -333,55 +345,109 @@
 
       <section data-panel="twitch" class="twitch">
         <h2>Twitch</h2>
-        <p class="hint">Zum Schreiben und Moderieren. Du brauchst einmalig eine kostenlose App-Registrierung.</p>
-        <div class="login" id="login-twitch"></div>
-        <label class="field">Client-ID<input name="twitch_client_id"></label>
-        <details>
-          <summary>So bekommst du die Client-ID</summary>
-          <ol>
-            <li><a href="https://dev.twitch.tv/console/apps/create" target="_blank" rel="noopener">Twitch-Konsole öffnen</a>. Twitch verlangt dafür aktivierte Zwei-Faktor-Anmeldung.</li>
-            <li>Name frei wählen, OAuth-Redirect-URL: <code>http://localhost</code>, Kategorie: Chat Bot.</li>
-            <li>Client-Typ: <b>Öffentlich</b>. Danach „Erstellen“, dann „Verwalten“ und die Client-ID kopieren.</li>
-          </ol>
-        </details>
+        <div class="ways" role="tablist" aria-label="Weg für die Anmeldung">
+          <button type="button" role="tab" data-way="official">Offizieller Weg</button><button type="button" role="tab" data-way="popout">Popout-Chat</button>
+        </div>
+        <div class="way-state" data-for="twitch"></div>
+        <div data-way-panel="official">
+          <p class="hint">Zum Schreiben und Moderieren. Du brauchst einmalig eine kostenlose App-Registrierung.</p>
+          <div class="login" id="login-twitch"></div>
+          <label class="field">Client-ID<input name="twitch_client_id"></label>
+          <details>
+            <summary>So bekommst du die Client-ID</summary>
+            <ol>
+              <li><a href="https://dev.twitch.tv/console/apps/create" target="_blank" rel="noopener">Twitch-Konsole öffnen</a>. Twitch verlangt dafür aktivierte Zwei-Faktor-Anmeldung.</li>
+              <li>Name frei wählen, OAuth-Redirect-URL: <code>http://localhost</code>, Kategorie: Chat Bot.</li>
+              <li>Client-Typ: <b>Öffentlich</b>. Danach „Erstellen“, dann „Verwalten“ und die Client-ID kopieren.</li>
+            </ol>
+          </details>
+        </div>
+        <div data-way-panel="popout" hidden>
+          <p class="hint"><b>Rechenintensiver, aber leichter einzurichten.</b> MultiChat öffnet den Popout-Chat von Twitch unsichtbar im Hintergrund und liest und schreibt darüber. Eine App-Registrierung brauchst du nicht.</p>
+          <p class="hint"><b>Das Programm braucht dafür deinen Login direkt.</b> Du meldest dich in einem Fenster auf der echten Seite von Twitch an. Dein Passwort liest MultiChat nicht mit, die Anmeldung bleibt auf diesem PC.</p>
+          <p class="hint way-extra" hidden><b>Auch als Zusatz zum offiziellen Weg.</b> Gelesen und geschrieben wird dann weiter offiziell, von hier kommt nur dazu: das Video über dein Konto.</p>
+          <div class="login" id="popout-twitch"></div>
+          <ul class="hint">
+          <li>Braucht je Plattform ungefähr so viel Arbeitsspeicher wie ein eigener Browser-Tab.</li>
+          <li>Auch das Video läuft dann über dein Konto, soweit die Plattform das zulässt.</li>
+          <li>Antworten beginnen hier mit @Name.</li>
+          <li>Bann, Timeout und Entsperren gehen auch hier. Einzelne Nachrichten löschen geht nur über den offiziellen Weg.</li>
+          </ul>
+        </div>
       </section>
 
       <section data-panel="kick" class="kick">
         <h2>Kick</h2>
-        <p class="hint">Zum Schreiben und Moderieren. Du brauchst einmalig eine kostenlose App-Registrierung.</p>
-        <div class="login" id="login-kick"></div>
-        <label class="field">Client-ID<input name="kick_client_id"></label>
-        <label class="field">Client-Secret<input name="kick_client_secret" type="password" autocomplete="new-password"><small>Bleibt verschlüsselt auf deinem PC. Nie weitergeben.</small></label>
-        <details>
-          <summary>So bekommst du Client-ID und Secret</summary>
-          <ol>
-            <li><a href="https://kick.com/settings/developer" target="_blank" rel="noopener">Kick-Entwicklerseite öffnen</a>. Zwei-Faktor-Anmeldung muss in Kick an sein.</li>
-            <li>App anlegen, Redirect-URL genau so: <code id="redirect"></code></li>
-            <li>Rechte ankreuzen: Nutzer lesen, Kanal lesen, Chat schreiben, Bannen, Nachrichten moderieren.</li>
-          </ol>
-        </details>
+        <div class="ways" role="tablist" aria-label="Weg für die Anmeldung">
+          <button type="button" role="tab" data-way="official">Offizieller Weg</button><button type="button" role="tab" data-way="popout">Popout-Chat</button>
+        </div>
+        <div class="way-state" data-for="kick"></div>
+        <div data-way-panel="official">
+          <p class="hint">Zum Schreiben und Moderieren. Du brauchst einmalig eine kostenlose App-Registrierung.</p>
+          <div class="login" id="login-kick"></div>
+          <label class="field">Client-ID<input name="kick_client_id"></label>
+          <label class="field">Client-Secret<input name="kick_client_secret" type="password" autocomplete="new-password"><small>Bleibt verschlüsselt auf deinem PC. Nie weitergeben.</small></label>
+          <details>
+            <summary>So bekommst du Client-ID und Secret</summary>
+            <ol>
+              <li><a href="https://kick.com/settings/developer" target="_blank" rel="noopener">Kick-Entwicklerseite öffnen</a>. Zwei-Faktor-Anmeldung muss in Kick an sein.</li>
+              <li>App anlegen, Redirect-URL genau so: <code id="redirect"></code></li>
+              <li>Rechte ankreuzen: Nutzer lesen, Kanal lesen, Chat schreiben, Bannen, Nachrichten moderieren.</li>
+            </ol>
+          </details>
+        </div>
+        <div data-way-panel="popout" hidden>
+          <p class="hint"><b>Rechenintensiver, aber leichter einzurichten.</b> MultiChat öffnet den Popout-Chat von Kick unsichtbar im Hintergrund und liest und schreibt darüber. Eine App-Registrierung brauchst du nicht.</p>
+          <p class="hint"><b>Das Programm braucht dafür deinen Login direkt.</b> Du meldest dich in einem Fenster auf der echten Seite von Kick an. Dein Passwort liest MultiChat nicht mit, die Anmeldung bleibt auf diesem PC.</p>
+          <p class="hint way-extra" hidden><b>Auch als Zusatz zum offiziellen Weg.</b> Gelesen und geschrieben wird dann weiter offiziell, von hier kommt nur dazu: wem du folgst, deine gezogenen Emotes und das Video über dein Konto.</p>
+          <div class="login" id="popout-kick"></div>
+          <ul class="hint">
+          <li>Braucht je Plattform ungefähr so viel Arbeitsspeicher wie ein eigener Browser-Tab.</li>
+          <li>Auch das Video läuft dann über dein Konto, soweit die Plattform das zulässt.</li>
+          <li>Antworten beginnen hier mit @Name.</li>
+          <li>Bann, Timeout und Entsperren gehen auch hier. Einzelne Nachrichten löschen geht nur über den offiziellen Weg.</li>
+          </ul>
+        </div>
       </section>
 
       <section data-panel="youtube" class="youtube">
         <h2>YouTube</h2>
-        <p class="hint">Mitlesen geht ohne Einrichtung. Nur zum Schreiben und Moderieren brauchst du ein eigenes Google-Projekt, und das einzurichten ist aufwendig.</p>
-        <div class="login" id="login-youtube"></div>
-        <label class="field">Client-ID<input name="youtube_client_id"></label>
-        <label class="field">Client-Secret<input name="youtube_client_secret" type="password" autocomplete="new-password"><small>Bleibt verschlüsselt auf deinem PC. Nie weitergeben.</small></label>
-        <details>
-          <summary>So bekommst du Client-ID und Secret</summary>
-          <ol>
-            <li><a href="https://console.cloud.google.com/projectcreate" target="_blank" rel="noopener">Google-Projekt anlegen</a></li>
-            <li><a href="https://console.cloud.google.com/apis/library/youtube.googleapis.com" target="_blank" rel="noopener">YouTube Data API v3 aktivieren</a></li>
-            <li><a href="https://console.cloud.google.com/auth/overview" target="_blank" rel="noopener">Zustimmungsbildschirm einrichten</a>: Name frei wählen, deine E-Mail-Adresse, Zielgruppe „Extern“. Bereiche kannst du überspringen.</li>
-            <li><a href="https://console.cloud.google.com/auth/clients/create" target="_blank" rel="noopener">OAuth-Client-ID erstellen</a>, keinen API-Schlüssel: Mit dem kann man nur lesen. Fragt Google nach den Daten, nimm „Nutzerdaten“.</li>
-            <li>Anwendungstyp „Webanwendung“. Bei „Autorisierte Weiterleitungs-URIs“ genau das eintragen: <code id="redirect-youtube"></code> Das Feld für JavaScript-Quellen bleibt leer.</li>
-            <li>Client-ID und Client-Secret oben eintragen.</li>
-            <li>In der Google-Konsole unter <a href="https://console.cloud.google.com/auth/audience" target="_blank" rel="noopener">„Zielgruppe“</a> auf „App veröffentlichen“ klicken. Sonst läuft deine Anmeldung jede Woche ab.</li>
-            <li>Beim Anmelden warnt Google vor einer nicht überprüften App. Das ist deine eigene: „Erweitert“, dann weiter.</li>
-          </ol>
-        </details>
-        <p class="hint">Google erlaubt 10.000 Punkte am Tag. Ein Bann oder Timeout kostet 200, eine Nachricht 20. Bei sehr viel Betrieb kann das Limit erreicht werden, mehr musst du bei Google beantragen.</p>
+        <div class="ways" role="tablist" aria-label="Weg für die Anmeldung">
+          <button type="button" role="tab" data-way="official">Offizieller Weg</button><button type="button" role="tab" data-way="popout">Popout-Chat</button>
+        </div>
+        <div class="way-state" data-for="youtube"></div>
+        <div data-way-panel="official">
+          <p class="hint">Mitlesen geht ohne Einrichtung. Nur zum Schreiben und Moderieren brauchst du ein eigenes Google-Projekt, und das einzurichten ist aufwendig.</p>
+          <div class="login" id="login-youtube"></div>
+          <label class="field">Client-ID<input name="youtube_client_id"></label>
+          <label class="field">Client-Secret<input name="youtube_client_secret" type="password" autocomplete="new-password"><small>Bleibt verschlüsselt auf deinem PC. Nie weitergeben.</small></label>
+          <details>
+            <summary>So bekommst du Client-ID und Secret</summary>
+            <ol>
+              <li><a href="https://console.cloud.google.com/projectcreate" target="_blank" rel="noopener">Google-Projekt anlegen</a></li>
+              <li><a href="https://console.cloud.google.com/apis/library/youtube.googleapis.com" target="_blank" rel="noopener">YouTube Data API v3 aktivieren</a></li>
+              <li><a href="https://console.cloud.google.com/auth/overview" target="_blank" rel="noopener">Zustimmungsbildschirm einrichten</a>: Name frei wählen, deine E-Mail-Adresse, Zielgruppe „Extern“. Bereiche kannst du überspringen.</li>
+              <li><a href="https://console.cloud.google.com/auth/clients/create" target="_blank" rel="noopener">OAuth-Client-ID erstellen</a>, keinen API-Schlüssel: Mit dem kann man nur lesen. Fragt Google nach den Daten, nimm „Nutzerdaten“.</li>
+              <li>Anwendungstyp „Webanwendung“. Bei „Autorisierte Weiterleitungs-URIs“ genau das eintragen: <code id="redirect-youtube"></code> Das Feld für JavaScript-Quellen bleibt leer.</li>
+              <li>Client-ID und Client-Secret oben eintragen.</li>
+              <li>In der Google-Konsole unter <a href="https://console.cloud.google.com/auth/audience" target="_blank" rel="noopener">„Zielgruppe“</a> auf „App veröffentlichen“ klicken. Sonst läuft deine Anmeldung jede Woche ab.</li>
+              <li>Beim Anmelden warnt Google vor einer nicht überprüften App. Das ist deine eigene: „Erweitert“, dann weiter.</li>
+            </ol>
+          </details>
+          <p class="hint">Google erlaubt 10.000 Punkte am Tag. Ein Bann oder Timeout kostet 200, eine Nachricht 20. Bei sehr viel Betrieb kann das Limit erreicht werden, mehr musst du bei Google beantragen.</p>
+        </div>
+        <div data-way-panel="popout" hidden>
+          <p class="hint"><b>Rechenintensiver, aber leichter einzurichten.</b> MultiChat öffnet den Popout-Chat von YouTube unsichtbar im Hintergrund und liest und schreibt darüber. Eine App-Registrierung brauchst du nicht.</p>
+          <p class="hint"><b>Das Programm braucht dafür deinen Login direkt.</b> Du meldest dich in einem Fenster auf der echten Seite von YouTube an. Dein Passwort liest MultiChat nicht mit, die Anmeldung bleibt auf diesem PC.</p>
+          <p class="hint way-extra" hidden><b>Auch als Zusatz zum offiziellen Weg.</b> Gelesen und geschrieben wird dann weiter offiziell, von hier kommt nur dazu: das Video über dein Konto.</p>
+          <div class="login" id="popout-youtube"></div>
+          <ul class="hint">
+          <li>Braucht je Plattform ungefähr so viel Arbeitsspeicher wie ein eigener Browser-Tab.</li>
+          <li>Auch das Video läuft dann über dein Konto, soweit die Plattform das zulässt.</li>
+          <li>Antworten beginnen hier mit @Name.</li>
+          <li>Mod-Aktionen wie Löschen, Bann und Timeout gehen bei YouTube nur über den offiziellen Weg.</li>
+          </ul>
+        </div>
       </section>
 
       <section data-panel="obs">

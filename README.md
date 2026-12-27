@@ -191,7 +191,13 @@ When a new version is out, an “Update to …” button appears at the top. One
 | **chat** | to sign in to the platform once |
 | **moderate** | to be signed in, and the streamer must have made you a mod. Not needed in your own channel. |
 
-To sign in, you create a free “app” on the platform once:
+There are two ways to sign in, you choose one per platform. Only one of them runs at a time, so nothing arrives or is sent twice.
+
+**Popout chat (Windows only):** Easier to set up, but uses more memory and CPU. MultiChat opens the popout chat of Twitch, Kick or YouTube invisibly in the background and reads and writes through it. The program needs your login directly for this: you sign in in a window on the real site of the platform. MultiChat does not read your password, and the sign-in stays on your PC. The video then uses your account too, as far as the platform allows it. For that, MultiChat sets the tracking protection of its own built-in browser to “Basic” while you are signed in this way. Deleting single messages does not work this way, and on YouTube no mod actions.
+
+You can also use the popout sign-in just as an addition: reading and writing then stays official, and it only adds what the platforms don't offer officially, for example who you follow on Kick and your pulled Kick emotes.
+
+**Official way:** Uses few resources and has all mod actions. For this you create a free “app” on the platform once:
 
 <details>
 <summary><b>Twitch</b></summary>
@@ -235,6 +241,10 @@ The setup is cumbersome because Google requires your own project for it. You don
 - Several streamers as profiles, switched with one click at the top left. Colored dots show who is live where.
 - Live status and viewer count for each platform
 - Emotes from Twitch, Kick, BetterTTV, FrankerFaceZ and 7TV, with favorites
+- Reload button (F5): video, chats and channel list, the messages stay. On Windows, a stuck video reloads by itself
+- Frame rate of 30, 60 or unlimited. On Windows, 30 also applies to the video of Twitch, Kick and YouTube (streams that broadcast at 60 are then limited to 480p)
+- Channel list with the button at the top left: everyone you follow on Twitch and Kick, favorites on top, viewers of all platforms added up. For Kick this needs the popout sign-in
+- Search in the channel list also finds channels that are live right now on Twitch, Kick and YouTube. For Twitch this needs the official sign-in
 - Sub, mod, VIP and other badges as text or as the platform's icons, including the streamer's own sub badges
 - Suggestions while typing: emotes, names after @ and commands after /
 - Arrow up in the text field brings back what you sent before, as in a terminal
@@ -289,7 +299,7 @@ The code is open, so you can read all of it. Something broken or missing? [Let m
 
 - MultiChat only runs on your computer. There is no server and no tracking.
 - Sign-ins and settings are stored encrypted on your side: tied to your user account on Windows, in the keyring on Linux. If there is no keyring on Linux, MultiChat says so in the settings.
-- It only connects to the platforms you enter (for Kick including its chat service Pusher), to BetterTTV, FrankerFaceZ and 7TV for emotes and to GitHub for updates.
+- It only connects to the platforms you enter (for Kick including its chat service Pusher), to BetterTTV, FrankerFaceZ and 7TV for emotes and to GitHub for updates. The search in the channel list also asks Twitch, Kick and YouTube for the name you type.
 
 <details>
 <summary><b>Known limits</b></summary>

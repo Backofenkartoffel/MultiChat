@@ -9,6 +9,7 @@ import time
 from ctypes import wintypes
 
 import glas
+import popout
 
 WM_WINDOWPOSCHANGED, WM_DESTROY = 0x47, 0x02
 WM_QUERYENDSESSION, WM_ENDSESSION = 0x11, 0x16
@@ -205,7 +206,8 @@ class Frame:
         def ready(browser, sender, args):
             if args.IsSuccess:
                 if frame.main and browser.pywebview_window is not frame.main:
-                    frame.quiet(browser.form, sender.CoreWebView2)
+                    if not popout.shown(browser.pywebview_window):
+                        frame.quiet(browser.form, sender.CoreWebView2)
                     original(browser, sender, args)
                     return
                 try:

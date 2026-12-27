@@ -191,7 +191,13 @@ Gibt es eine neue Version, erscheint oben der Knopf „Update auf …“. Ein Kl
 | **mitschreiben** | eine einmalige Anmeldung bei der Plattform |
 | **moderieren** | die Anmeldung, und der Streamer muss dich zum Mod gemacht haben. Im eigenen Kanal nicht nötig. |
 
-Für die Anmeldung legst du dir bei der Plattform einmalig eine kostenlose „App“ an:
+Es gibt zwei Wege, und du wählst je Plattform einen. Es läuft immer nur einer davon, damit nichts doppelt ankommt oder doppelt gesendet wird.
+
+**Popout-Chat (nur Windows):** Leichter einzurichten, aber rechenintensiver. MultiChat öffnet den Popout-Chat von Twitch, Kick oder YouTube unsichtbar im Hintergrund und liest und schreibt darüber. Das Programm braucht dafür deinen Login direkt: Du meldest dich in einem Fenster auf der echten Seite der Plattform an. Dein Passwort liest MultiChat nicht mit, die Anmeldung bleibt auf deinem PC. Auch das Video läuft dann über dein Konto, soweit die Plattform das zulässt. Dafür stellt MultiChat den Tracking-Schutz seines eigenen eingebauten Browsers auf „Einfach“, solange du so angemeldet bist. Einzelne Nachrichten löschen geht so nicht, bei YouTube gar keine Mod-Aktionen.
+
+Du kannst den Popout-Login auch nur als Zusatz nutzen: Gelesen und geschrieben wird dann weiter offiziell, dazu kommt nur, was es offiziell nicht gibt, zum Beispiel wem du auf Kick folgst und deine gezogenen Kick-Emotes.
+
+**Offizieller Weg:** Braucht wenig Leistung und hat alle Mod-Aktionen. Dafür legst du dir bei der Plattform einmalig eine kostenlose „App“ an:
 
 <details>
 <summary><b>Twitch</b></summary>
@@ -235,6 +241,10 @@ Die Einrichtung ist umständlich, weil Google dafür ein eigenes Projekt verlang
 - Mehrere Streamer als Profile, oben links mit einem Klick gewechselt. Farbige Punkte zeigen, wer wo live ist.
 - Live-Status und Zuschauerzahl je Plattform
 - Emotes von Twitch, Kick, BetterTTV, FrankerFaceZ und 7TV mit Favoriten
+- Knopf zum Neuladen (F5): Video, Chats und Kanalliste, die Nachrichten bleiben. Unter Windows lädt ein hängendes Video von selbst neu
+- Bildrate 30, 60 oder unbegrenzt. Unter Windows gilt 30 auch für das Video von Twitch, Kick und YouTube (Streams, die mit 60 senden, gibt es dann höchstens in 480p)
+- Kanalliste über den Knopf oben links: alle, denen du auf Twitch und Kick folgst, Favoriten oben, Zuschauer aller Plattformen zusammengezählt. Bei Kick braucht das den Popout-Login
+- Die Suche in der Kanalliste findet auch Kanäle, die gerade auf Twitch, Kick und YouTube live sind. Für Twitch braucht das die offizielle Anmeldung
 - Sub, Mod, VIP und andere Abzeichen als Text oder als Symbole der Plattform, samt den eigenen Sub-Abzeichen des Streamers
 - Vorschläge beim Tippen: Emotes, Namen nach @ und Befehle nach /
 - Pfeil nach oben im Textfeld holt deine letzten Nachrichten zurück, wie in einem Terminal
@@ -289,7 +299,7 @@ Der Code ist offen, du kannst alles nachlesen. Etwas funktioniert nicht oder feh
 
 - MultiChat läuft nur auf deinem Rechner. Es gibt keinen Server und keine Statistik.
 - Anmeldungen und Einstellungen liegen verschlüsselt bei dir: unter Windows an dein Benutzerkonto gebunden, unter Linux im Schlüsselbund. Gibt es unter Linux keinen, sagt MultiChat das in den Einstellungen.
-- Verbindungen gehen nur zu den Plattformen, die du einträgst (bei Kick samt dessen Chat-Dienst Pusher), zu BetterTTV, FrankerFaceZ und 7TV für Emotes und zu GitHub für Updates.
+- Verbindungen gehen nur zu den Plattformen, die du einträgst (bei Kick samt dessen Chat-Dienst Pusher), zu BetterTTV, FrankerFaceZ und 7TV für Emotes und zu GitHub für Updates. Die Suche in der Kanalliste fragt außerdem Twitch, Kick und YouTube nach dem Namen, den du eintippst.
 
 <details>
 <summary><b>Bekannte Grenzen</b></summary>

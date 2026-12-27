@@ -55,6 +55,49 @@ def viewers(video):
     return None
 
 
+def avatar(channel):
+    """Profilbild des Kanals, "" wenn keins dasteht."""
+    page = _get(f"{WEB}/{'channel/' if re.fullmatch(r'UC[-_a-zA-Z0-9]{22}', channel) else '@'}{channel}")
+    m = re.search(r'<meta property="og:image" content="([^"]+)"', page)
+    return re.sub(r"=s\d+-", "=s88-", m.group(1)) if m else ""
+
+
+def _walk(value, key):
+    if isinstance(value, dict):
+        if key in value:
+            yield value[key]
+        for x in value.values():
+            yield from _walk(x, key)
+    elif isinstance(value, list):
+        for x in value:
+            yield from _walk(x, key)
+
+
+def search_live(text):
+    """Laufende Streams zu einem Suchwort: [{login, name, views, pic}]. YouTube sucht auch in Titeln, aussortiert wird spaeter."""
+    page = _get(f"{WEB}/results?search_query={urllib.parse.quote(text)}&sp=EgJAAQ%3D%3D")  # sp: nur was gerade live ist
+    m = re.search(r"ytInitialData = (\{.*?\});</script>", page, re.S)
+    if not m:
+        raise OSError("YouTube: unbekannte Seite")
+    out = {}
+    for v in _walk(json.loads(m.group(1)), "videoRenderer"):
+        owner = ((v.get("ownerText") or {}).get("runs") or [{}])[0]
+        to = (owner.get("navigationEndpoint") or {}).get("browseEndpoint") or {}
+        handle = urllib.parse.unquote(str(to.get("canonicalBaseUrl") or ""))[2:].lower()
+        login = handle if re.fullmatch(r"[\w.·-]{1,40}", handle) else str(to.get("browseId") or "")
+        # Ohne "1.234 Zuschauer" ist es ein geplanter oder alter Stream. "1,2 Mio." laesst sich nicht genau lesen: dann ohne Zahl.
+        live = any((b.get("metadataBadgeRenderer") or {}).get("style") == "BADGE_STYLE_TYPE_LIVE_NOW" for b in v.get("badges", []))
+        if not live or not login:
+            continue
+        count = _text(v.get("viewCountText")).split()
+        digits = re.sub(r"[.,]", "", count[0]) if count and len(count) == 2 else ""
+        views = int(digits) if digits.isascii() and digits.isdigit() else -1
+        pics = next(_walk(v.get("channelThumbnailSupportedRenderers"), "thumbnails"), None) or [{}]
+        if login not in out or views > out[login]["views"]:
+            out[login] = {"login": login, "name": str(owner.get("text") or login), "views": views, "pic": str(pics[-1].get("url") or "")}
+    return list(out.values())
+
+
 def open_chat(video):
     """(naechster Abruf-Schluessel, schon vorhandene Ereignisse)"""
     page = _get(f"{WEB}/live_chat?is_popout=1&v={video}")
@@ -77,6 +120,15 @@ def poll(key):
     key = next(iter(chat["continuations"][0].values())).get("continuation")
     events = [e for a in chat.get("actions", []) for e in _event(a)]
     return key, events
+
+
+def events(raw):
+    """Aus einer Antwort, die der Popout-Chat selbst abgeholt hat."""
+    try:
+        chat = (json.loads(raw).get("continuationContents") or {}).get("liveChatContinuation") or {}
+        return [e for a in chat.get("actions", []) for e in _event(a)]
+    except (ValueError, KeyError, TypeError, AttributeError):
+        return []
 
 
 def _text(value):

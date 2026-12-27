@@ -27,6 +27,7 @@ class Bridge:
     """Was die Seite aufrufen darf."""
 
     def __init__(self, port, page):
+        self._closed = False
         self._port, self._page, self._window = port, page, None
         self._steps, self._busy, self._error, self._shown = [], False, "", False
 
@@ -75,6 +76,9 @@ class Bridge:
         return {"steps": self._steps, "busy": self._busy, "error": self._error}
 
     def close(self, start=False):
+        if self._closed:  # ein zweiter Klick darf MultiChat nicht noch einmal starten
+            return
+        self._closed = True
         if start:
             installer._spawn([str(installer.home() / "MultiChat.exe"), "--sprache", sprache.lang])
         self._window.destroy()
@@ -217,6 +221,6 @@ def tidy():
     """Raeumt die Kopie aus from_copy() weg, sobald sie beendet ist."""
     exe = Path(sys.executable)
     if exe.parent.name.startswith("multichat-setup-") and exe.parent.parent.resolve() == Path(tempfile.gettempdir()).resolve():
-        subprocess.Popen('cmd /d /c "ping -n 5 127.0.0.1 >nul & del /q "%MC_EXE%" & rmdir "%MC_DIR%""',
+        subprocess.Popen('cmd /d /c "for /l %i in (1,1,20) do @if exist "%MC_DIR%" (ping -n 4 127.0.0.1 >nul & del /q "%MC_EXE%" & rmdir "%MC_DIR%")"',
                          env={**os.environ, "MC_EXE": str(exe), "MC_DIR": str(exe.parent)},
                          cwd=tempfile.gettempdir(), creationflags=subprocess.CREATE_NO_WINDOW)

@@ -16,12 +16,14 @@ import socket
 import socketserver
 import sys
 import threading
+import unicodedata
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
 import uuid
 import zlib
+from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -31,6 +33,7 @@ import installer
 import obs
 import sprache
 import symbol
+import popout
 import tiktok
 import youtube
 from sprache import tr
@@ -48,7 +51,8 @@ TWITCH_SCOPES = " ".join([
     "user:write:chat", "user:read:moderated_channels",
     "moderator:manage:banned_users", "moderator:manage:chat_messages",
     "moderator:manage:chat_settings", "moderator:manage:warnings",
-    "moderator:manage:announcements", "moderator:manage:shoutouts", "channel:manage:polls",
+    "moderator:manage:announcements", "moderator:manage:shoutouts", "channel:manage:polls", "user:read:follows",
+    "user:read:emotes",
 ])
 KICK_SCOPES = "user:read channel:read chat:write moderation:ban moderation:chat_message:manage"
 
@@ -75,7 +79,7 @@ CSP = (
     "https://cdn.frankerfacez.com https://cdn.7tv.app "
     "https://yt3.ggpht.com https://yt4.ggpht.com https://*.googleusercontent.com https://www.gstatic.com "
     "https://*.tiktokcdn.com https://*.tiktokcdn-eu.com https://*.tiktokcdn-us.com; "
-    "frame-src https://player.twitch.tv https://player.kick.com https://www.youtube-nocookie.com; "
+    "frame-src https://player.twitch.tv https://player.kick.com https://www.youtube-nocookie.com https://www.youtube.com; "
     "frame-ancestors 'none'; base-uri 'none'"
 )
 
@@ -383,6 +387,7 @@ class Twitch(Platform):
             if not r.get("is_sent"):
                 why = (r.get("drop_reason") or {}).get("message", tr("unbekannter Grund"))
                 raise ApiError(400, tr("Twitch hat die Nachricht nicht gesendet: {0}", why))
+            return r.get("message_id")
         else:
             raise ApiError(400, tr("Unbekannte Aktion"))
 
@@ -395,6 +400,7 @@ class Kick(Platform):
     def __init__(self):
         super().__init__()
         self.pending = {}
+        self.recents, self.recent_lock = {}, threading.Lock()  # Kanal -> (Zeit, Nachrichten)
 
     def credentials(self):
         return {"client_id": store.cfg.get("kick_client_id", ""),
@@ -453,7 +459,7 @@ class Kick(Platform):
             if st == 200 and d.get("chatroom"):
                 # subs: Abzeichen des Streamers fuer Abonnenten, je ab so vielen Monaten
                 subs = [[b.get("months"), str((b.get("badge_image") or {}).get("src"))] for b in d.get("subscriber_badges") or []]
-                info = {"slug": s, "id": str(d["user_id"]), "room": str(d["chatroom"]["id"]),
+                info = {"slug": s, "id": str(d["user_id"]), "room": str(d["chatroom"]["id"]), "channel": str(d["id"]),
                         "subs": sorted(x for x in subs if type(x[0]) is int and x[1].startswith("https://files.kick.com/"))[:50]}
                 if cache.get(slug) != info:
                     cache[slug] = info
@@ -466,6 +472,23 @@ class Kick(Platform):
         raise ApiError(404 if st == 404 else 502,
                        tr("Kick-Kanal '{0}' nicht gefunden", slug) if st == 404
                        else tr("Kick gibt den Kanal gerade nicht heraus ({0})", st))
+
+    def picture(self, slug):
+        st, d = http("GET", f"https://kick.com/api/v2/channels/{slug}")
+        return str((d.get("user") or {}).get("profile_pic") or "") if st == 200 else ""
+
+    def recent(self, channel):
+        """Die letzten Nachrichten aus dem Verlauf, wie auf der Kick-Webseite. Mehrere Docks teilen sich eine Abfrage."""
+        with self.recent_lock:
+            at, found = self.recents.get(channel, (0, []))
+            if time.monotonic() - at > 1:
+                st, d = http("GET", f"https://kick.com/api/v2/channels/{channel}/messages")
+                if st != 200:
+                    raise ApiError(502, tr("{0} antwortet gerade nicht ({1})", self.label, st))
+                data = d.get("data")
+                found = (data.get("messages") if isinstance(data, dict) else None) or []
+                self.recents = {channel: (time.monotonic(), found)}
+            return found
 
     def user(self, name):
         for s in dict.fromkeys([name, name.replace("_", "-")]):
@@ -510,6 +533,7 @@ class Kick(Platform):
             r = self.call("POST", "/chat", body=body).get("data") or {}
             if not r.get("is_sent"):
                 raise ApiError(400, tr("Kick hat die Nachricht nicht gesendet"))
+            return r.get("message_id")
         else:
             raise ApiError(400, tr("Das bietet die Kick-API nicht an"))
 
@@ -649,6 +673,50 @@ platforms = {"twitch": twitch, "kick": kick, "youtube": yt}
 tiktok_reader = tiktok.Readers()
 
 
+def popout_on(name):
+    """Laeuft diese Plattform ueber den Popout-Chat? Dann ruht der offizielle Weg, sonst kaeme alles doppelt."""
+    return popout.AVAILABLE and name in store.cfg.get("popout", [])
+
+
+def popout_use(name, on):
+    with store.lock:
+        ways = [x for x in store.cfg.get("popout", []) if x != name] + ([name] if on else [])
+        store.cfg["popout"] = ways
+        store.save()
+
+
+def changes():
+    """Sagt allen offenen Seiten Bescheid, auch wenn nichts gespeichert wurde."""
+    global revision
+    with changed:
+        revision += 1
+        changed.notify_all()
+
+
+def popout_login(name, user, cancelled=False):
+    """Meldet der Popout-Teil: angemeldet als user, None: abgemeldet. Wer das Fenster nur schliesst, aendert nichts."""
+    if cancelled:
+        return changes()
+    known = store.cfg.get("popout_users", {})
+    if known.get(name) == user:
+        return
+    with store.lock:
+        fresh = name not in known and user
+        store.cfg["popout_users"] = {**{k: v for k, v in known.items() if k != name}, **({name: user} if user else {})}
+        store.save()
+    popout.set_signed(store.cfg["popout_users"])
+    if fresh or not user:
+        own_emotes.forget(name)
+    if fresh:
+        if not platforms[name].auth:  # wer offiziell angemeldet ist, behaelt den Weg. Der Popout-Login liefert dann nur dazu
+            popout_use(name, True)
+        follows.at.pop(name, None)  # neues Konto, neue Liste
+    changes()
+
+
+popouts = popout.Popouts(popout_login)
+
+
 def youtube_read(fn, *args):
     try:
         return fn(*args)
@@ -707,7 +775,8 @@ class Live:
             on = {x["user_login"].lower(): x.get("viewer_count", -1) for x in twitch.call("GET", "/streams?" + q).get("data", [])}
             return {c: on.get(c) for c in channels}
         out = {}
-        for c in channels:
+
+        def one(c):
             try:
                 if name == "kick":
                     st, d = http("GET", f"https://kick.com/api/v2/channels/{c}")
@@ -717,15 +786,17 @@ class Live:
                     out[c] = self.youtube(c)
             except ApiError:
                 pass  # letzter bekannter Stand bleibt
+        with ThreadPoolExecutor(6) as pool:  # nacheinander dauerte es bei vielen Streamern zu lange
+            list(pool.map(one, channels))
         return out
 
-    def status(self):
+    def status(self, fresh=None):
         found = streamers()
         with self.lock:
             for name in ("twitch", "kick", "youtube"):
                 channels = list(dict.fromkeys(x[name] for x in found if x[name]))
                 key = (name, tuple(channels), bool(name != "twitch" or twitch.auth))
-                if not channels or (self.checked.get(name, (0, None))[1] == key and time.time() - self.checked[name][0] < 45):
+                if not channels or (self.checked.get(name, (0, None))[1] == key and time.time() - self.checked[name][0] < (45 if fresh is None else min(45, max(5, fresh)))):
                     continue
                 try:
                     self.known.update({(name, c): on for c, on in self.ask(name, channels).items()})
@@ -742,11 +813,27 @@ live = Live()
 MAX_STREAMERS = 30
 
 
-def streamers():
-    """Profile: je Streamer ein Twitch- und/oder Kick-Kanal."""
+def streamers(guest=True):
+    """Profile: je Streamer ein Twitch- und/oder Kick-Kanal. guest: auch der Kanal, der nur aus der Kanalliste geoeffnet ist."""
+    found = profiles()
+    own = list(found)
+    for extra in store.cfg.get("guests", []) if guest else ():
+        if not any(x[n] and x[n] == extra[n] for x in own for n in ("twitch", "kick", "youtube")):  # sonst inzwischen ein richtiges Profil
+            found.append({"id": extra["id"], "name": extra["name"], **{n: extra.get(n, "") for n in CHANNELS}, "guest": True})
+    return found
+
+
+def remember_guest(who):
+    """Mehrere, weil App und Docks verschiedene offen haben duerfen. Der neueste steht vorn."""
+    store.cfg.pop("guest", None)
+    store.cfg["guests"] = [who, *(x for x in store.cfg.get("guests", []) if x["id"] != who["id"])][:6]
+
+
+def profiles():
     c = store.cfg
     if "streamers" in c:
-        return [{"id": x["id"], "name": x["name"], **{n: x.get(n, "") for n in CHANNELS}} for x in c["streamers"]]
+        # fav: steht auch in den Einstellungen. auto: durch den Stern in der Kanalliste entstanden
+        return [{"id": x["id"], "name": x["name"], **{n: x.get(n, "") for n in CHANNELS}, "fav": x.get("fav", True), "auto": x.get("auto", False)} for x in c["streamers"]]
     # Aeltere Versionen kannten nur einen Kanal je Plattform (die Testversion 1.5 Listen).
     lists = c.get("channels") or {n: [c[n + "_channel"]] if c.get(n + "_channel") else [] for n in ("twitch", "kick")}
     t, k = lists.get("twitch", []), lists.get("kick", [])
@@ -754,7 +841,7 @@ def streamers():
         pairs = [("".join(t), "".join(k))] if t or k else []
     else:
         pairs = [(n if n in t else "", n if n in k else "") for n in dict.fromkeys(t + k)]
-    return [{"id": f"s{i}", "name": a or b, "twitch": a, "kick": b, "youtube": "", "tiktok": ""} for i, (a, b) in enumerate(pairs, 1)]
+    return [{"id": f"s{i}", "name": a or b, "twitch": a, "kick": b, "youtube": "", "tiktok": "", "fav": True, "auto": False} for i, (a, b) in enumerate(pairs, 1)]
 
 
 def active_streamer():
@@ -782,10 +869,303 @@ def clean_streamers(value):
         if not re.fullmatch(r"[a-z0-9]{1,16}", key) or key in used:
             key = secrets.token_hex(4)
         used.add(key)
-        out.append({"id": key, "name": name or next(v for v in chans.values() if v), **chans})
+        out.append({"id": key, "name": name or next(v for v in chans.values() if v), **chans, "fav": x.get("fav") is not False, "auto": x.get("auto") is True})
     if len(out) > MAX_STREAMERS:
         raise ApiError(400, tr("Höchstens {0} Streamer", MAX_STREAMERS))
     return out
+
+
+class Avatars:
+    """Profilbild eines Streamers, von der ersten Plattform, die eins herausgibt."""
+    HOSTS = re.compile(r"https://(static-cdn\.jtvnw\.net|files\.kick\.com|yt[34]\.(?:ggpht|googleusercontent)\.com)/[^\s\"'<>]+")
+
+    def __init__(self):
+        self.lock, self.found = threading.Lock(), {}  # (Plattform, Kanal) -> (Zeit, Adresse)
+
+    def ask(self, name, channel):
+        if name == "twitch":
+            d = twitch.call("GET", "/users", {"login": channel}).get("data") if twitch.auth else None
+            return d[0].get("profile_image_url", "").replace("300x300", "70x70") if d else ""
+        if name == "kick":
+            return kick.picture(channel)
+        return youtube_read(youtube.avatar, channel) or ""
+
+    def get(self, who):
+        with self.lock:
+            for name in ("twitch", "kick", "youtube"):
+                key = (name, who[name])
+                if not who[name]:
+                    continue
+                at, url = self.found.get(key, (-1e9, ""))
+                if time.monotonic() - at > (86400 if url else 600):
+                    try:
+                        url = str(self.ask(*key) or "")
+                    except ApiError:
+                        url = ""
+                    url = url if self.HOSTS.fullmatch(url) else ""
+                    self.found[key] = (time.monotonic(), url)
+                if url:
+                    return url
+            return ""
+
+
+avatars = Avatars()
+
+
+class OwnEmotes:
+    """Emotes, die nur das eigene Konto hat: bei Kick gezogene und die aus anderen Abos (nur ueber den Popout-Login),
+    bei Twitch die aus allen Abos (offiziell)."""
+
+    def __init__(self):
+        self.lock, self.found = threading.Lock(), {}  # Plattform -> (Zeit, Gruppen)
+
+    def forget(self, name):
+        self.found.pop(name, None)
+
+    def get(self, name, slug):
+        with self.lock:  # mehrere Docks fragen zugleich, geladen wird einmal
+            at, groups = self.found.get(name, (0, None))
+            if groups is None or time.monotonic() - at > 1800:
+                groups = self.kick(slug) if name == "kick" else self.twitch()
+                if isinstance(groups, str):
+                    return {"groups": [], "need": groups}
+                self.found[name] = (time.monotonic(), groups)
+            return {"groups": groups, "need": ""}
+
+    def kick(self, slug):
+        if not popout.AVAILABLE or "kick" not in store.cfg.get("popout_users", {}):
+            return "popout"
+        found = popout.kick_emotes(slug, follows.stop)
+        if found is None:
+            return "error"
+        # Was jeder sieht, steht schon in der allgemeinen Liste
+        known = {e["id"] for group in kick.emotes(slug).values() for e in group}
+        out = []
+        for g in found:
+            mine = [{"id": str(i), "code": n} for i, n in g["emotes"] if str(i) not in known and re.fullmatch(r"\w+", str(n))]
+            if mine and g["slug"] != slug:
+                out.append({"name": str(g["name"])[:40], "channel": bool(g["slug"]), "emotes": mine})
+        return out
+
+    def twitch(self):
+        if not twitch.auth:
+            return "login"
+        out, cursor = [], None
+        try:
+            for _ in range(20):
+                d = twitch.call("GET", "/chat/emotes/user", {"user_id": twitch.auth["id"], **({"after": cursor} if cursor else {})})
+                out += [{"id": e["id"], "code": e["name"]} for e in d.get("data", []) if e.get("emote_type") not in ("globals", "smilies", "follower") and e.get("owner_id") not in ("", "0", "twitch")]
+                cursor = (d.get("pagination") or {}).get("cursor")
+                if not cursor:
+                    break
+        except ApiError as e:
+            return "scope" if e.status == 401 else "error"
+        return [{"name": "", "channel": True, "emotes": list({e["id"]: e for e in out}.values())}] if out else []
+
+
+own_emotes = OwnEmotes()
+
+
+class Follows:
+    """Die Kanalliste: eigene Streamer und alle, denen man auf Twitch und Kick folgt, mit Zuschauern zusammen.
+    Twitch nennt sie offiziell oder ueber den Popout-Login, Kick nur ueber den Popout-Login."""
+    EVERY = {"official": 60, "popout": 300}
+
+    def __init__(self):
+        self.lock, self.busy, self.stop = threading.Lock(), set(), threading.Event()
+        self.at, self.views, self.notes = {}, {}, {}  # je Plattform: wann gefragt, Zuschauer je Kanal, Hinweis
+        self.why = {}  # letzter Fehler im Wortlaut, hilft beim Suchen
+
+    def way(self, name):
+        if name == "twitch" and twitch.auth and not popout_on("twitch"):
+            return "official"
+        return "popout" if popout.AVAILABLE and name in store.cfg.get("popout_users", {}) else "official" if name == "twitch" and twitch.auth else ""
+
+    def ask_twitch(self):
+        def pages(path, **q):
+            out, cursor = [], None
+            for _ in range(20):
+                d = twitch.call("GET", path, {"user_id": twitch.auth["id"], "first": 100, **q, **({"after": cursor} if cursor else {})})
+                out += d.get("data", [])
+                cursor = (d.get("pagination") or {}).get("cursor")
+                if not cursor:
+                    break
+            return out
+        on = {x["user_login"].lower(): x.get("viewer_count", -1) for x in pages("/streams/followed")}
+        return [{"login": x["broadcaster_login"].lower(), "name": x["broadcaster_name"], "views": on.get(x["broadcaster_login"].lower())} for x in pages("/channels/followed")]
+
+    def refresh(self, name, way):
+        try:
+            found = self.ask_twitch() if way == "official" else popout.following(name, self.stop)
+            if self.way(name) != way:  # inzwischen abgemeldet: nichts mehr davon behalten
+                return
+            if popout.names.get(name) and store.cfg.get("popout_users", {}).get(name) == "?":
+                popout_login(name, popout.names[name])
+            if found is None:
+                self.notes[name] = "login"
+            else:
+                self.notes.pop(name, None)
+                self.views[name] = {x["login"]: x["views"] for x in found}
+                keep = [[x["login"], x["name"]] for x in found if re.fullmatch(r"[a-z0-9_-]{1,40}", x["login"])]
+                if store.cfg.get("follows", {}).get(name) != keep:
+                    with store.lock:
+                        store.cfg["follows"] = {**store.cfg.get("follows", {}), name: keep}
+                        store.save()
+        except ApiError as e:
+            self.notes[name] = "scope" if e.status == 401 else "error"
+        except LookupError:
+            self.notes[name] = "empty"
+        except Exception as e:
+            print("Gefolgte Kanaele:", name, repr(e)[:200])
+            self.why[name] = repr(e)[:200]
+            self.notes[name] = "error"
+        finally:
+            # Nach einem Fehler nicht fuenf Minuten warten
+            self.at[name] = time.monotonic() - (max(0, self.EVERY[way] - 45) if self.notes.get(name) == "error" else 0)
+            self.busy.discard(name)
+
+    def forget(self, name):
+        """Nach dem Abmelden bleibt nichts von der Liste."""
+        self.at.pop(name, None), self.views.pop(name, None), self.notes.pop(name, None)
+        if name in store.cfg.get("follows", {}):
+            with store.lock:
+                store.cfg["follows"] = {k: v for k, v in store.cfg["follows"].items() if k != name}
+                store.save()
+
+    def status(self, fresh=None):
+        """fresh: so alt duerfen die Angaben hoechstens sein, in Sekunden. Sonst gilt EVERY."""
+        ways = {n: self.way(n) for n in ("twitch", "kick")}
+        with self.lock:
+            for n, way in ways.items():
+                if way and n not in self.busy and time.monotonic() - self.at.get(n, -9999) > min(self.EVERY[way], self.EVERY[way] if fresh is None else max(10, fresh)):
+                    self.busy.add(n)
+                    threading.Thread(target=self.refresh, args=(n, way), daemon=True).start()
+        private = store.cfg.get("stream")  # im Streaming-Modus geht niemanden etwas an, wem man folgt
+        people, where, known = [], {}, live.status(fresh)
+        for x in streamers(guest=False):
+            p = {"id": x["id"], "name": x["name"], **{n: x[n] for n in CHANNELS}, "views": dict(known.get(x["id"], {})), "follows": [], "fav": x["fav"]}
+            people.append(p)
+            for n in ("twitch", "kick"):
+                if x[n]:
+                    where.setdefault((n, x[n]), []).append(p)
+        same = {}  # gleicher Name auf Twitch und Kick: eine Person
+        for n in () if private else ("twitch", "kick"):
+            for login, title in store.cfg.get("follows", {}).get(n, []):
+                views, mine = self.views.get(n, {}), where.get((n, login))
+                if not mine:
+                    key = login.replace("-", "_")
+                    if key not in same or same[key][n]:
+                        same[key] = {"id": "", "name": title, **{c: "" for c in CHANNELS}, "views": {}, "follows": [], "fav": False}
+                        people.append(same[key])
+                    same[key][n] = login
+                    mine = [same[key]]
+                for p in mine:
+                    p["follows"].append(n)
+                    if login in views and p["views"].get(n) is None:
+                        p["views"][n] = views[login]
+        return {"people": people, "busy": sorted(self.busy), "notes": dict(self.notes), "why": dict(self.why), "ways": ways, "private": bool(private)}
+
+
+follows = Follows()
+
+
+class Finder:
+    """Sucht auf einer Plattform nach Kanaelen, die gerade live sind und deren Name passt."""
+    MOST = 8
+
+    def __init__(self):
+        self.lock, self.known = threading.Lock(), {}  # (Plattform, Wort) -> (Zeit, Treffer)
+
+    @staticmethod
+    def squash(text):
+        return "".join(c for c in unicodedata.normalize("NFKD", str(text)).casefold() if c.isalnum())
+
+    def ask(self, name, text, want):
+        if name == "twitch":
+            # Twitch findet auch Kanaele ueber ihre Beschreibung, darum mehr holen als gezeigt werden
+            found = [{"login": x["broadcaster_login"].lower(), "name": x["display_name"], "pic": x.get("thumbnail_url", "")}
+                     for x in twitch.call("GET", "/search/channels", {"query": text, "live_only": "true", "first": 50}).get("data", []) if x.get("is_live")]
+        elif name == "kick":
+            st, d = http("GET", "https://kick.com/api/search?searched_word=" + urllib.parse.quote(text))
+            if st != 200:
+                raise ApiError(502, f"Kick {st}")
+            found = [{"login": x["slug"].lower(), "name": (x.get("user") or {}).get("username") or x["slug"], "pic": (x.get("user") or {}).get("profilePic") or ""}
+                     for x in d.get("channels") or [] if x.get("isLive")]
+        else:
+            found = youtube.search_live(text)
+        ok = r"[\w.·-]{1,40}" if name == "youtube" else r"[a-z0-9_-]{1,40}"
+        found = [x for x in found if re.fullmatch(ok, x["login"]) and (want in self.squash(x["name"]) or want in self.squash(x["login"]))]
+        if name != "youtube":  # die Suche nennt keine Zuschauer
+            on = live.ask(name, [x["login"] for x in found]) if found else {}
+            # Die Suche hinkt etwas nach: wer laut Kanalseite schon aus ist, faellt weg
+            found = [{**x, "views": on.get(x["login"], -1)} for x in found if on.get(x["login"], -1) is not None]
+        exact = lambda x: want in (self.squash(x["name"]), self.squash(x["login"]))
+        found.sort(key=lambda x: (not exact(x), -x["views"]))
+        return [{"login": x["login"], "name": " ".join(str(x["name"]).split())[:40] or x["login"], "views": x["views"],
+                 "pic": x["pic"] if Avatars.HOSTS.fullmatch(str(x["pic"])) else ""} for x in found[:self.MOST]]
+
+    def get(self, name, text):
+        """note: login = dafuer braucht es die Anmeldung, error = Plattform antwortet gerade nicht."""
+        text = " ".join(text.split())[:40]
+        want = self.squash(text)
+        if len(want) < 3:
+            return {"found": [], "note": ""}
+        if name == "twitch" and not twitch.auth:
+            return {"found": [], "note": "login"}
+        key = (name, text.casefold())
+        with self.lock:
+            at, found = self.known.get(key, (-1e9, []))
+        if time.monotonic() - at > 45:
+            try:
+                found = self.ask(name, text, want)
+            except (ApiError, OSError, ValueError, KeyError, TypeError, AttributeError) as e:
+                print("Live-Suche:", name, repr(e)[:160])
+                return {"found": [], "note": "error"}
+            with self.lock:
+                if len(self.known) > 60:
+                    self.known.clear()
+                self.known[key] = (time.monotonic(), found)
+        return {"found": found, "note": ""}
+
+
+finder = Finder()
+
+
+def person(p):
+    """Kanaele aus der Liste, geprueft wie im Formular."""
+    found = clean_streamers([{"name": p.get("name"), **{n: p.get(n) for n in CHANNELS}}])
+    if not found:
+        raise ApiError(400, tr("Ungültiger Kanal"))
+    return found[0]
+
+
+def post_follows(p):
+    who = person(p)
+    # Je Kanal eine feste Kennung, damit die Seite einen Wechsel erkennt und beim Merken nichts neu laedt.
+    key = "g" + hashlib.sha256("|".join(f"{n}:{who[n]}" for n in CHANNELS if who[n]).encode()).hexdigest()[:12]
+    found = streamers(guest=False)
+    mine = next((x for x in found if x["id"] == p.get("id") or any(who[n] and who[n] == x[n] for n in ("twitch", "kick", "youtube"))), None)
+    if p.get("action") == "fav":
+        on = p.get("on") is True
+        if on and not mine:  # mit Stern gehoert er zu den eigenen Streamern und steht auch in den Einstellungen
+            found.append({**who, "id": key, "fav": True, "auto": True})
+        elif mine and not on and mine["auto"] and mine["id"] == key:  # nur durch den Stern da und unveraendert
+            found.remove(mine)
+        elif mine:
+            mine["fav"] = on
+        with store.lock:
+            store.cfg["streamers"] = clean_streamers(found)
+            if not on and mine and mine["id"] == key:  # vielleicht laeuft er gerade, dann bleibt er offen
+                remember_guest({**who, "id": key})
+            store.save()
+        return {"status": status()}
+    if mine:
+        return {"id": mine["id"], "status": status()}
+    # Oeffnen, ohne ein Profil anzulegen
+    with store.lock:
+        remember_guest({**who, "id": key})
+        store.save()
+    return {"id": key, "status": status()}
 
 
 class Extra:
@@ -895,7 +1275,7 @@ def fits_profile():
 
 def prefs():
     c = store.cfg
-    return {"profile": c.get("profile", "custom"), "lang": sprache.lang, "words": c.get("words", ""), "people": c.get("people", ""), "muted": c.get("muted", []), "side_log": c.get("side_log") or ("events" if c.get("side_events") else "mod"), "hover": c.get("hover", True), "mentions": c.get("mentions", True), "insults": c.get("insults", False), "insults_tr": c.get("insults_tr", True), "suggest": c.get("suggest", True),
+    return {"profile": c.get("profile", "custom"), "fps": c.get("fps", 0), "lang": sprache.lang, "words": c.get("words", ""), "people": c.get("people", ""), "muted": c.get("muted", []), "side_log": c.get("side_log") or ("events" if c.get("side_events") else "mod"), "hover": c.get("hover", True), "mentions": c.get("mentions", True), "insults": c.get("insults", False), "insults_tr": c.get("insults_tr", True), "suggest": c.get("suggest", True),
            "stream": c.get("stream", False), "mod": c.get("mod", True), "bttv": c.get("bttv", True),
            "ffz": c.get("ffz", True), "seventv": c.get("seventv", True), "emote_anim": c.get("emote_anim", True), "badge_icons": c.get("badge_icons", False), "ram": c.get("ram", 0), "stats": c.get("stats", False), "skip_update": c.get("skip_update", ""), "slow_ignore": c.get("slow_ignore", False), "ram_ignore": c.get("ram_ignore", 0),
            "head_hidden": c.get("head_hidden", False), "side_hidden": c.get("side_hidden", False), "side_width": c.get("side_width", 320),
@@ -924,7 +1304,9 @@ def status():
         "emotes": clean_emotes(c.get("emotes")),
         "streamers": streamers(), "active": active.get("id"),
         "channels": {n: active.get(n, "") for n in CHANNELS},
-        "users": {n: (p.auth or {}).get("user") for n, p in platforms.items()},
+        "users": {n: c.get("popout_users", {}).get(n) if popout_on(n) else (p.auth or {}).get("user") for n, p in platforms.items()},
+        "popout": {"can": popout.AVAILABLE, "on": [n for n in platforms if popout_on(n)], "users": c.get("popout_users", {}), "waiting": popouts.waiting(),
+                   "official": {n: (p.auth or {}).get("user") for n, p in platforms.items()}},
         "handles": [p.auth["handle"] for p in platforms.values() if (p.auth or {}).get("handle")],  # YouTube markiert mit dem Handle
         "setup": {"twitch_client_id": c.get("twitch_client_id", ""),
                   "kick_client_id": c.get("kick_client_id", ""),
@@ -966,6 +1348,8 @@ def post_config(p):
             store.cfg.update(PROFILES[p["profile"]], profile=p["profile"])
         elif p.get("profile") == "custom":
             store.cfg["profile"] = "custom"
+        if p.get("fps") in (0, 30, 60) and type(p["fps"]) is int:
+            store.cfg["fps"] = p["fps"]
         if "emotes" in p:
             store.cfg["emotes"] = clean_emotes(p["emotes"])
         if "streamers" in p:
@@ -1085,8 +1469,8 @@ def post_backup_data(p):
         raise ApiError(400, tr("Im Streaming-Modus ist das Backup gesperrt"))
     ids = {k: store.cfg[k] for k in CLIENT_IDS if store.cfg.get(k)}
     data = {k: v for k, v in prefs().items() if k not in ("stream", "skip_update") and v is not None}
-    data.update(ids, streamers=streamers(), emotes=clean_emotes(store.cfg.get("emotes")))
-    if active_streamer():
+    data.update(ids, streamers=streamers(guest=False), emotes=clean_emotes(store.cfg.get("emotes")))
+    if active_streamer() and not active_streamer().get("guest"):
         data["streamer"] = active_streamer()["id"]
     return {"settings": data}
 
@@ -1203,11 +1587,11 @@ def post_pollshow(p):
     return {"ok": True}
 
 
-def poll_status(since):
-    """Wartet, bis sich etwas aendert. age: Sekunden seit der letzten Meldung, bei einer beendeten seit dem Ende."""
+def poll_status(since, hold=20):
+    """Wartet hoechstens hold Sekunden, bis sich etwas aendert. age: Sekunden seit der letzten Meldung, bei einer beendeten seit dem Ende."""
     global poll_rev, poll_now
     with poll_changed:
-        poll_changed.wait_for(lambda: poll_rev != since, timeout=20)
+        poll_changed.wait_for(lambda: poll_rev != since, timeout=hold)
         if poll_now and not poll_now["done"] and time.monotonic() - poll_at > POLL_LOST:
             poll_now, poll_rev = None, poll_rev + 1
         return {"rev": poll_rev, "poll": poll_now, "age": round(time.monotonic() - poll_at, 1)}
@@ -1253,21 +1637,101 @@ def post_backup_load(p):
     return done
 
 
+hangs = []  # letzte Haenger eingebetteter Videos, nur im Speicher, zum Suchen der Ursache
+
+
+def post_hang(p):
+    hangs.append({"at": time.strftime("%H:%M:%S"), "platform": str(p.get("platform"))[:10], "why": [str(x)[:90] for x in p.get("why") or []][:9]})
+    del hangs[:-30]
+    return {"ok": True}
+
+
+def popout_act(name, action, p):
+    """Im Popout-Chat gibt es nur das Textfeld. Mod-Aktionen gehen deshalb als Befehl hinein, so wie man sie dort selbst tippt."""
+    def user():
+        who = str(p.get("name") or "").lstrip("@").lower()
+        if not re.fullmatch(r"[a-z0-9_-]{1,40}", who):
+            raise ApiError(400, tr("Diesen Nutzer gibt es nicht"))
+        return who
+    line = lambda *x: " ".join(str(y) for y in x if y != "").replace("\n", " ").replace("\r", " ").strip()
+    reason, wide = str(p.get("reason") or "")[:100], name == "twitch"
+    if action == "send":
+        text = line(p["text"])[:500]
+        if text.startswith("/"):
+            raise ApiError(400, tr("Diesen Befehl kennt MultiChat nicht. Tippe / für die Liste."))
+    elif name == "youtube" or action == "delete" or not wide and action not in ("ban", "timeout", "unban"):
+        raise ApiError(400, tr("Das geht nur über den offiziellen Weg, nicht über den Popout-Chat."))
+    elif action in ("ban", "warn"):
+        text = line("/" + action, user(), reason)
+    elif action == "timeout":  # Twitch zaehlt in Sekunden, Kick in Minuten
+        text = line("/timeout", user(), minutes(p, 20160 if wide else 10080) * (60 if wide else 1), reason)
+    elif action in ("unban", "shoutout"):
+        text = line("/" + action, user())
+    elif action == "clear":
+        text = "/clear"
+    elif action == "announce":
+        text = line("/announce", str(p["text"])[:480])
+    elif action == "settings":
+        x = p.get("settings") or {}
+        modes = {"slow_mode": ("slow", x.get("slow_mode_wait_time") or 30), "follower_mode": ("followers", f'{int(x.get("follower_mode_duration") or 0)}m'),
+                 "subscriber_mode": ("subscribers", ""), "emote_mode": ("emoteonly", ""), "unique_chat_mode": ("uniquechat", "")}
+        key = next(k for k in modes if k in x)
+        text = line("/" + modes[key][0], modes[key][1]) if x[key] else f"/{modes[key][0]}off"
+    else:
+        raise ApiError(400, tr("Das geht nur über den offiziellen Weg, nicht über den Popout-Chat."))
+    popouts.send(name, str(p["room"]), text)
+
+
+def post_popout(p):
+    name = p.get("platform")
+    if not popout.AVAILABLE or name not in popout.CHAT:
+        raise ApiError(400, tr("Unbekannte Plattform"))
+    action = p.get("action")
+    if action == "login":
+        popouts.login(name)
+    elif action == "confirm":
+        popouts.confirm(name)
+    elif action == "logout":
+        popout_use(name, False)  # zuerst, sonst oeffnet eine lesende Seite das Fenster gleich wieder
+        try:
+            popouts.logout(name)
+        except popout.Failed as e:
+            raise ApiError(409, str(e))
+        follows.forget(name)
+    elif action in ("use", "official"):
+        popout_use(name, action == "use")
+    elif action == "reload":
+        popouts.restart(name, str(p.get("name") or ""))
+        return {"ok": True}
+    elif action == "leave":
+        popouts.leave(name, str(p.get("name") or ""), str(p.get("viewer") or "")[:12])
+        return {"ok": True}
+    else:
+        raise ApiError(400, tr("Unbekannte Aktion"))
+    changes()
+    return status()
+
+
 def post_mod(p):
     plat = platforms.get(p.get("platform"))
     if not plat:
         raise ApiError(400, tr("Unbekannte Plattform"))
     try:
-        plat.act(p.get("action"), p)
-    except (KeyError, TypeError, ValueError):
+        sent = popout_act(plat.name, p.get("action"), p) if popout_on(plat.name) else plat.act(p.get("action"), p)
+    except popout.Failed as e:
+        raise ApiError(400, str(e))
+    except (KeyError, TypeError, ValueError, StopIteration):
         raise ApiError(400, tr("Angaben unvollständig"))
-    return {"ok": True}
+    return {"ok": True, "id": sent if isinstance(sent, str) else ""}
 
 
 def post_logout(p):
     plat = platforms.get(p.get("platform"))
     if plat:
         plat.set_auth(None)
+        if not popout_on(plat.name):
+            follows.forget(plat.name)
+            own_emotes.forget(plat.name)
     return status()
 
 
@@ -1542,6 +2006,9 @@ POST = {
     "/api/backup/open": post_backup_open,
     "/api/backup/load": post_backup_load,
     "/api/pollshow": post_pollshow,
+    "/api/popout": post_popout,
+    "/api/hang": post_hang,
+    "/api/follows": post_follows,
     "/api/location/pick": post_location_pick,
     "/api/location/move": post_location_move,
     "/api/logout": post_logout,
@@ -1609,6 +2076,10 @@ class Handler(BaseHTTPRequestHandler):
             if not re.fullmatch(r"[a-z0-9_-]{1,40}", slug):
                 raise ApiError(400, tr("Ungültiger Kanalname"))
             self.reply(200, {**kick.channel(slug), "socket": kick.socket_url()})
+        elif u.path == "/api/kick/recent":
+            if not re.fullmatch(r"[0-9]{1,20}", q.get("channel", "")):
+                raise ApiError(400, tr("Ungültiger Kanal"))
+            self.reply(200, {"messages": kick.recent(q["channel"])})
         elif u.path == "/api/extra":
             name, ids = q.get("from", ""), (q.get("twitch", ""), q.get("kick", ""))
             if name not in extra.names or not all(re.fullmatch(r"[0-9]{0,20}", x) for x in ids):
@@ -1626,10 +2097,20 @@ class Handler(BaseHTTPRequestHandler):
             if not re.fullmatch(r"[a-z0-9_-]{1,40}", q.get("slug", "")):
                 raise ApiError(400, tr("Ungültiger Kanalname"))
             self.reply(200, kick.emotes(q["slug"]))
+        elif u.path == "/api/hang":
+            self.reply(200, {"hangs": hangs})
+        elif u.path == "/api/avatar":
+            who = next((x for x in streamers() if x["id"] == q.get("id")), None)
+            self.reply(200, {"url": avatars.get(who) if who else ""})
+        elif u.path == "/api/emotes/mine":
+            name, slug = q.get("platform", ""), q.get("slug", "")
+            if name not in ("twitch", "kick") or not re.fullmatch(r"[a-z0-9_-]{1,40}", slug):
+                raise ApiError(400, tr("Ungültiger Kanalname"))
+            self.reply(200, own_emotes.get(name, slug))
         elif u.path == "/api/changes":
             since = q.get("since", "")
             with changed:
-                changed.wait_for(lambda: str(revision) != since, timeout=25)
+                changed.wait_for(lambda: str(revision) != since, timeout=0 if "now" in q else 25)
                 now = str(revision)
             self.reply(200, {"revision": now})
         elif u.path == "/api/memory":
@@ -1639,13 +2120,19 @@ class Handler(BaseHTTPRequestHandler):
             self.reply(200, obs_status())
         elif u.path == "/api/pollshow":
             since = q.get("since", "")
-            self.reply(200, poll_status(int(since) if since.isdigit() else -1))
+            self.reply(200, poll_status(int(since) if since.isdigit() else -1, 0 if "now" in q else 20))
         elif u.path == "/api/location":
             self.reply(200, location())
         elif u.path == "/api/online":
             self.reply(200, reachable(q.get("p", "").split(",")))
         elif u.path == "/api/live":
-            self.reply(200, live.status())
+            self.reply(200, live.status(5 if "fresh" in q else None))
+        elif u.path == "/api/follows":
+            self.reply(200, follows.status(int(q["fresh"]) if q.get("fresh", "").isdigit() else None))
+        elif u.path == "/api/search":
+            if q.get("platform") not in ("twitch", "kick", "youtube"):
+                raise ApiError(400, tr("Unbekannte Plattform"))
+            self.reply(200, finder.get(q["platform"], q.get("q", "")))
         elif u.path == "/api/youtube/open":
             channel = q.get("channel", "")
             if not re.fullmatch(r"[\w.·-]{1,40}", channel):
@@ -1655,6 +2142,12 @@ class Handler(BaseHTTPRequestHandler):
             self.reply(200, {"video": video, "key": found[0], "events": found[1]} if found else {"offline": True})
         elif u.path == "/api/tiktok/poll":
             self.reply(200, tiktok_reader.poll(q.get("name"), int(q["since"]) if q.get("since", "").isdigit() else 0, q.get("viewer", "")[:10]))
+        elif u.path == "/api/popout":
+            name, plat = q.get("name", ""), q.get("platform", "")
+            if not popout_on(plat) or not any(x.get(plat) == name for x in streamers()):
+                raise ApiError(400, tr("Ungültiger Kanal"))
+            since = q.get("since", "")
+            self.reply(200, popouts.poll(plat, name, int(since) if since.isdigit() else -1, q.get("viewer", "")[:12]))
         elif u.path == "/api/user":  # Nutzer fuer Befehle wie /ban, der noch nichts geschrieben hat
             name, plat = q.get("name", "").lower(), platforms.get(q.get("platform"))
             if plat not in (twitch, kick) or not re.fullmatch(r"[a-z0-9_-]{1,40}", name):
@@ -1752,14 +2245,20 @@ def main():
         window.events.closing += on_closing
         window.events.shown += show_tray
         window.events.closed += tiktok_reader.close_all  # sonst haelt das TikTok-Fenster die App offen
-        frame.main = window
+        window.events.closed += popouts.close_all
+        window.events.closed += follows.stop.set
+        frame.main = popout.main = window
         if hasattr(frame, "theme"):
             window.events.shown += lambda: frame.theme(THEMES[store.cfg.get("theme", "dark")])
         threading.Thread(target=watch_obs, daemon=True).start()
         threading.Thread(target=renew_plugin, daemon=True).start()
         frame.hook()
+        if popout.AVAILABLE:
+            popout.signed = bool(store.cfg.get("popout_users"))
+            popout.fps = lambda: 30 if store.cfg.get("fps") == 30 else 0
+            popout.hook()
         # Damit das TikTok-Fenster ausserhalb des Bildschirms weiterlaeuft
-        os.environ["WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS"] = "--disable-features=CalculateNativeWinOcclusion"
+        os.environ["WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS"] = "--disable-features=CalculateNativeWinOcclusion --disk-cache-size=52428800 --autoplay-policy=no-user-gesture-required"
         webview.start(gui="edgechromium")  # laeuft, bis das Fenster geschlossen wird
     except Exception as e:
         installer.message(tr("Das MultiChat-Fenster konnte nicht geöffnet werden. Meist fehlt die Microsoft Edge WebView2-Laufzeit.\n\n{0}", e), error=True)

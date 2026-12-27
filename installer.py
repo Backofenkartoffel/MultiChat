@@ -17,6 +17,7 @@ import urllib.request
 from pathlib import Path
 
 import obs
+import popout
 import sprache
 from sprache import tr
 from version import DOWNLOAD, LATEST, REPO, VERSION
@@ -279,11 +280,16 @@ def remove(port, data):
         winreg.DeleteKey(winreg.HKEY_CURRENT_USER, UNINSTALL_KEY)
     except FileNotFoundError:
         pass
+    if data:
+        _drop(target / popout.FOLDER)
     for name in ("MultiChat.neu", *(("daten.json", "daten.tmp", "daten.unlesbar") if data else ())):
         (target / name).unlink(missing_ok=True)
     if (target / "daten.json").is_file() and target.resolve() != usual.resolve():  # dort sucht install() danach
         usual.mkdir(parents=True, exist_ok=True)
         shutil.move(target / "daten.json", usual / "daten.json")
+        if (target / popout.FOLDER).is_dir():
+            _drop(usual / popout.FOLDER)
+            shutil.move(target / popout.FOLDER, usual / popout.FOLDER)
     try:
         target.rmdir()  # nur wenn leer: fremde Dateien bleiben erhalten
     except OSError:
@@ -291,6 +297,15 @@ def remove(port, data):
 
 
 DATA = ("daten.json", "daten.unlesbar")
+
+
+def _drop(folder):
+    """Loescht die Browser-Profile der Popout-Anmeldungen. Der Browser gibt sie erst kurz nach dem Beenden frei."""
+    for _ in range(20):
+        if not folder.is_dir():
+            return
+        shutil.rmtree(folder, ignore_errors=True)
+        time.sleep(0.25)
 
 
 def start_move(folder):
@@ -329,16 +344,29 @@ def move(folder, port):
                     os.replace(target / name, target / (name + ".vorher"))
                 shutil.copy2(old / name, target / name)
                 made.append(target / name)
+        if (old / popout.FOLDER).is_dir():
+            _drop(target / popout.FOLDER)
+            for attempt in range(20):
+                try:
+                    shutil.copytree(old / popout.FOLDER, target / popout.FOLDER, dirs_exist_ok=True, ignore=shutil.ignore_patterns("*Cache*", "lockfile"))
+                    break
+                except (OSError, shutil.Error):  # der Browser gibt seine Dateien erst kurz nach dem Beenden frei
+                    if attempt == 19:
+                        raise OSError(tr("MultiChat läuft noch. Bitte das Fenster schließen und Setup nochmal starten."))
+                    time.sleep(0.5)
         _register(target)
         _powershell(MOVE_SHORTCUTS, new, str(exe))
     except (OSError, subprocess.SubprocessError):
         for p in made:
             p.unlink(missing_ok=True)
+        if (old / popout.FOLDER).is_dir():
+            _drop(target / popout.FOLDER)
         _register(old)
         _spawn([str(exe)])
         raise
     progress(.7)
     _spawn([str(new)])
+    _drop(old / popout.FOLDER)
     for p in (exe, *(old / n for n in (*DATA, "daten.tmp", "MultiChat.neu"))):
         try:
             p.unlink(missing_ok=True)
