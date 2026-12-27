@@ -70,12 +70,15 @@ function showIcons() {
 }
 const clock = (t) => new Date(t).toLocaleTimeString(LANG === "de" ? "de-DE" : "en-GB", { hour: "2-digit", minute: "2-digit" });
 
-function toast(text, bad) {
-  const t = el("div", { class: "toast" + (bad ? " bad" : "") }, text);
-  // Neben einem Twitch-Video gehoeren Hinweise in die Spalte des Chats, ueber dem Video wuerden sie es anhalten
+// Neben einem Twitch-Video gehoeren Hinweise in die Spalte des Chats, ueber dem Video wuerden sie es anhalten
+function placeToasts() {
   const c = document.querySelector(".chatcol").getBoundingClientRect(), beside = document.body.classList.contains("twitchvideo") && c.width > 0;
   $("toasts").style.setProperty("--toast-left", beside ? c.left + 12 + "px" : "16px");
   $("toasts").style.setProperty("--toast-width", beside ? c.width - 24 + "px" : "90vw");
+}
+function toast(text, bad) {
+  const t = el("div", { class: "toast" + (bad ? " bad" : "") }, text);
+  placeToasts();
   $("toasts").append(t);
   setTimeout(() => t.remove(), bad ? 8000 : 3000);
 }
@@ -1528,6 +1531,7 @@ function placeGrip() {
   $("foldline").style.setProperty("--shift", (shift || 0) + "px");
 }
 new ResizeObserver(placeGrip).observe(document.querySelector("header"));
+new ResizeObserver(placeToasts).observe(document.querySelector(".chatcol")); // auch wenn die Anordnung wechselt, waehrend noch einer steht
 function placeSearch() {
   placeArrow(); placeGrip();
   const s = searchbar.getBoundingClientRect(), a = $("fold").getBoundingClientRect(), m = $("fold-mod").getBoundingClientRect(), b = $("toggle-side").getBoundingClientRect();
@@ -2848,32 +2852,43 @@ function foldVideo(show) {
   follow(); // wie in foldHead
 }
 // Twitch spielt nur von selbst, solange nichts ueber dem Player liegt. Darum bekommt der Reiter zum Einklappen dort einen
-// eigenen Streifen (style.css, .twitchvideo). Lag ein Fenster oder Menue darueber, faengt das Video danach neu an.
+// eigenen Streifen (style.css, .twitchvideo). Lag ein Fenster oder Menue darueber, spielt das Video danach weiter.
 // Wer im Player selbst auf Pause klickt, hat ihn angeklickt, dann bleibt es bei der Pause.
-let videoStopped = false, restarts = []; // hoechstens dreimal in zwei Minuten, falls es immer wieder anhaelt
+let videoStopped = false, stoppedAt = 0, playAsked = 0, playTries = 0, restarts = []; // Neuladen hoechstens dreimal in zwei Minuten, falls es immer wieder anhaelt
 addEventListener("message", (e) => {
   const f = $("player").querySelector("iframe");
   if (e.origin !== "https://player.twitch.tv" || !f || e.source !== f.contentWindow) return;
-  if (e.data?.eventName === "video.pause") videoStopped = document.activeElement !== f;
-  else if (e.data?.eventName === "video.play") videoStopped = false;
+  if (e.data?.eventName === "video.pause") {
+    videoStopped = document.activeElement !== f; stoppedAt = performance.now();
+    if (stoppedAt - playAsked > 15000) playTries = 0; // lief eine Weile, also ein neuer Anlass
+  } else if (e.data?.eventName === "video.play") videoStopped = false;
 });
 function isFree(f) {
   const r = f.getBoundingClientRect();
   return [0.02, 0.25, 0.5, 0.75, 0.98].every((x) => [0.02, 0.35, 0.65, 0.98].every((y) => document.elementFromPoint(r.left + r.width * x, r.top + r.height * y) === f));
 }
 setInterval(() => {
-  const f = $("player").querySelector("iframe");
-  if (videoStopped && f && !document.hidden && $("video").value === "twitch" && !videoSlide && isFree(f)) {
-    restarts = restarts.filter((t) => performance.now() - t < 120000);
-    videoStopped = false;
-    if (restarts.length < 3) { restarts.push(performance.now()); showVideo(); }
+  const f = $("player").querySelector("iframe"), now = performance.now();
+  if (!videoStopped || !f || document.hidden || $("video").value !== "twitch" || videoSlide || !isFree(f)) return;
+  // Der Befehl aus Twitchs eigener Schnittstelle (embed.twitch.tv) setzt es sofort fort. Nach laengerer Pause laege es hinter
+  // dem Stream zurueck, und wenn der Befehl nicht hilft, bleibt auch nur Neuladen.
+  if (playTries < 3 && now - stoppedAt < 20000) {
+    if (now - playAsked < 1500) return;
+    playAsked = now; playTries++;
+    f.contentWindow.postMessage({ eventName: 3, params: null, namespace: "twitch-embed-player-proxy" }, "https://player.twitch.tv");
+    return;
   }
-}, 1000);
+  if (now - playAsked < 1500) return;
+  restarts = restarts.filter((t) => now - t < 120000);
+  videoStopped = false;
+  if (restarts.length < 3) { restarts.push(now); showVideo(); }
+}, 300);
 const noStream = (p) => p === "youtube" ? !rooms.youtube?.id : liveNow[state.active]?.[p] === null;
 async function showVideo(force) {
   const run = ++videoRun, p = $("video").value, on = !!rooms[p];
   videoStopped = false;
   document.body.classList.toggle("twitchvideo", on && p === "twitch");
+  placeToasts();
   placeGrip();
   if (on) $("player").replaceChildren(); // sonst raeumt foldVideo auf, sobald es draussen ist
   foldVideo(on);

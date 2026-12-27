@@ -108,7 +108,6 @@ body:not(.nohead) #counts { display: none; }
 .twitchvideo #foldline { height: 15px; background: var(--bg); }
 /* Auch ein weicher Schatten zaehlt fuer Twitch. Steht der Chat neben dem Video, reichte er hinueber und hielt es beim Tippen an. */
 .twitchvideo :is(#suggest, #picker, .toast), .twitchvideo #composer :is(input, select, button) { box-shadow: none !important; }
-.twitchvideo #target::picker(select) { box-shadow: none !important; }
 .twitchvideo.headgrip #foldline { height: 0; }
 .headgrip #foldline #fold { margin-top: -16px; translate: var(--shift, 0) 0; border-top: 1px solid color-mix(in srgb, var(--accent) 50%, var(--grip)); border-bottom: 0; border-radius: 9px 9px 0 0; }
 .headgrip.flatgrip #foldline #fold { width: 96px; height: 6px; margin-top: -7px; border-radius: 5px 5px 0 0; } .flatgrip #fold svg { width: 14px; height: 5px; }
@@ -751,6 +750,9 @@ html.round:not(:has(body.maximized, body.full)) { clip-path: inset(0 round 12px)
   body:not(.linux) .field select { display: flex; }
   select::picker-icon { content: ""; flex: none; width: 7px; height: 7px; margin: -4px 2px 0 2px; border: solid var(--dim); border-width: 0 1.8px 1.8px 0; rotate: 45deg; }
   ::picker(select) { margin: 4px 0; padding: 5px; background: var(--solid); color: var(--text); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 10px 34px #0007; }
+  /* Hinter jeder offenen Liste liegt eine unsichtbare Flaeche ueber dem ganzen Fenster. Fuer Twitch ist das Video damit verdeckt, es haelt an. */
+  select::picker(select)::backdrop, select::backdrop { display: none !important; }
+  .twitchvideo select::picker(select) { box-shadow: none !important; }
   select option { display: flex; align-items: center; min-height: 0; padding: 7px 12px; border-radius: 5px; font-weight: 400; white-space: nowrap; cursor: pointer; }
   select option::checkmark { display: none; }
   select option:checked { color: var(--accent); font-weight: 600; }
