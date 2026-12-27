@@ -2591,10 +2591,9 @@ async function fillKick(info, room) {
     const time = Date.parse(d.created_at);
     if (!(time > 0)) continue;
     newest = Math.max(newest, time);
-    // Der Verlauf nennt Zusatzangaben als Text. Aelteres als der eigene Beitritt bleibt weg.
+    // Aelteres als der eigene Beitritt bleibt weg.
     if (time < room.since || d.deleted_at) continue;
-    let more = d.metadata; if (typeof more === "string") try { more = JSON.parse(more); } catch { more = null; }
-    kickMessage({ ...d, metadata: more }, room);
+    kickMessage(d, room);
   }
   return newest;
 }
@@ -2634,8 +2633,11 @@ function kickMessage(d, room) {
   if (room.kickSeen.has(d.id)) return;
   room.kickSeen.add(d.id);
   if (room.kickSeen.size > 30000) room.kickSeen = new Set([...room.kickSeen].slice(-20000));
-  const s = d.sender || {}, o = d.metadata?.original_message, os = d.metadata?.original_sender;
-  push({ room, platform: "kick", userId: String(s.id), name: s.username, id: d.id, color: s.identity?.color, text: plainKick(d.content), parts: kickParts(String(d.content || "")),
+  let more = d.metadata; if (typeof more === "string") try { more = JSON.parse(more); } catch { more = null; } // im Verlauf ist es Text
+  const s = d.sender || {}, o = more?.original_message, os = more?.original_sender;
+  // Wer sein verlaengertes Abo im Chat feiert, schickt eine normale Nachricht mit diesem Zusatz
+  const party = more?.celebration, renewed = d.type === "celebration" && /^subscription/.test(party?.type), months = +party?.total_months;
+  push({ room, platform: "kick", ...(renewed ? { ...subs(), ...(months > 1 ? { label: "★ " + tr("{0} Monate Abo", months) } : {}) } : {}), userId: String(s.id), name: s.username, id: d.id, color: s.identity?.color, text: plainKick(d.content), parts: kickParts(String(d.content || "")),
     badges: kickBadges(s.identity),
     time: Date.parse(d.created_at) || Date.now(), to: d.type === "reply" && os ? os.username : "", quote: d.type === "reply" && os ? `${os.username}: ${plainKick(o?.content)}` : "" });
 }
