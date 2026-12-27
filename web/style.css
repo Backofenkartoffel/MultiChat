@@ -106,6 +106,9 @@ body:not(.nohead) #counts { display: none; }
 #foldline #fold-mod { width: 76px; }
 /* Ueber einem Video von Twitch darf nichts liegen, sonst haelt es an */
 .twitchvideo #foldline { height: 15px; background: var(--bg); }
+/* Auch ein weicher Schatten zaehlt fuer Twitch. Steht der Chat neben dem Video, reichte er hinueber und hielt es beim Tippen an. */
+.twitchvideo :is(#suggest, #picker, .toast), .twitchvideo #composer :is(input, select, button) { box-shadow: none !important; }
+.twitchvideo #target::picker(select) { box-shadow: none !important; }
 .twitchvideo.headgrip #foldline { height: 0; }
 .headgrip #foldline #fold { margin-top: -16px; translate: var(--shift, 0) 0; border-top: 1px solid color-mix(in srgb, var(--accent) 50%, var(--grip)); border-bottom: 0; border-radius: 9px 9px 0 0; }
 .headgrip.flatgrip #foldline #fold { width: 96px; height: 6px; margin-top: -7px; border-radius: 5px 5px 0 0; } .flatgrip #fold svg { width: 14px; height: 5px; }
@@ -362,7 +365,7 @@ aside:has(#card:not([hidden])) > :not(#card) { display: none; }
 #card .history time { color: var(--dim); }
 #card .history .gone { text-decoration: line-through; color: var(--dim); }
 
-#toasts { position: fixed; bottom: 70px; left: 16px; display: grid; gap: 6px; max-width: min(440px, 90vw); z-index: 30; }
+#toasts { position: fixed; bottom: 70px; left: var(--toast-left, 16px); display: grid; gap: 6px; max-width: min(440px, var(--toast-width, 90vw)); z-index: 30; }
 .toast { background: var(--solid); border: 1px solid var(--line); border-left: 4px solid var(--kick); border-radius: 5px; padding: 9px 12px; }
 .toast.bad { border-left-color: var(--danger); }
 

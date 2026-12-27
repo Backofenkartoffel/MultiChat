@@ -72,6 +72,10 @@ const clock = (t) => new Date(t).toLocaleTimeString(LANG === "de" ? "de-DE" : "e
 
 function toast(text, bad) {
   const t = el("div", { class: "toast" + (bad ? " bad" : "") }, text);
+  // Neben einem Twitch-Video gehoeren Hinweise in die Spalte des Chats, ueber dem Video wuerden sie es anhalten
+  const c = document.querySelector(".chatcol").getBoundingClientRect(), beside = document.body.classList.contains("twitchvideo") && c.width > 0;
+  $("toasts").style.setProperty("--toast-left", beside ? c.left + 12 + "px" : "16px");
+  $("toasts").style.setProperty("--toast-width", beside ? c.width - 24 + "px" : "90vw");
   $("toasts").append(t);
   setTimeout(() => t.remove(), bad ? 8000 : 3000);
 }
