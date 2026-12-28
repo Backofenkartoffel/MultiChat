@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MultiChat: Twitch, Kick, YouTube and TikTok in one chat window</title>
+<meta name="description" content="Read, chat and moderate without jumping between tabs. Free and open source for Windows and Linux.">
+<meta name="theme-color" content="#17171b">
+<link rel="alternate" hreflang="de" href="index.html">
+<link rel="alternate" hreflang="en" href="en.html">
+<link rel="icon" href="logo.svg" type="image/svg+xml">
+<script>/* Animationen: nach Systemeinstellung, bis jemand den Schalter benutzt */
+{ let m; try { m = localStorage.getItem("motion"); } catch {} document.documentElement.classList.toggle("motion", m ? m === "on" : !matchMedia("(prefers-reduced-motion: reduce)").matches); }</script>
+<link rel="preload" href="archivo.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<a class="skip" href="#inhalt">Skip to content</a>
+
+<header class="top band">
+  <a class="brand" href="#oben"><img src="logo.svg" alt="" width="40" height="40">MultiChat</a>
+  <nav aria-label="Main menu">
+    <a href="#funktionen">Features</a>
+    <a href="#obs">OBS</a>
+    <a href="#installieren">Install</a>
+    <a href="#einrichten">Set up</a>
+    <a href="https://github.com/Backofenkartoffel/MultiChat">GitHub</a>
+    <a href="index.html" lang="de" hreflang="de">Deutsch</a>
+  </nav>
+</header>
+
+<main id="inhalt">
+<section class="hero band" id="oben">
+  <div class="pitch">
+    <h1>Four chats, one&nbsp;window</h1>
+    <p>MultiChat brings Twitch, Kick, YouTube and TikTok together. Read, chat and moderate without jumping between tabs.</p>
+    <div class="buttons">
+      <a class="btn" id="dl-win" href="https://github.com/Backofenkartoffel/MultiChat/releases/latest/download/MultiChat-Setup.exe">Download for Windows</a>
+      <a class="btn line" id="dl-linux" href="#linux">For Linux</a>
+    </div>
+    <p class="small">Free and open source. You don't need to sign in to read along.</p>
+  </div>
+
+  <div class="stage">
+    <div class="merge">
+    <div class="app" id="app" data-theme="oled" role="group" aria-label="Demo of the chat window">
+      <div class="bar"><svg class="face" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="16" fill="#3d9bff"/><circle cx="11" cy="12" r="4" fill="#fff"/><circle cx="21" cy="12" r="4" fill="#fff"/><circle cx="12" cy="12.5" r="1.8" fill="#0b0b0d"/><circle cx="20" cy="12.5" r="1.8" fill="#0b0b0d"/><path d="M8 19h16a8 7 0 0 1-16 0z" fill="#0b0b0d"/></svg><b>Streamer</b><small>MultiChat</small></div>
+      <div class="counts" id="counts" role="group" aria-label="Show and hide platforms"></div>
+      <div class="log" id="log"></div>
+      <form class="send" id="send">
+        <input id="msg" type="text" maxlength="120" autocomplete="off" placeholder="Write a message" aria-label="Write a message in the demo">
+        <button type="submit" aria-label="Send"><svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M3 3.5 17.5 10 3 16.5 5.5 10zM5.5 10H11"/></svg></button>
+      </form>
+    </div>
+    </div>
+    <fieldset class="themes" id="themes"><legend>Theme: <output id="theme-name"></output></legend></fieldset>
+    <p class="small">Try it out. Names and messages are made up, nothing is sent.</p>
+    <button class="switch" id="motion" type="button"></button>
+  </div>
+</section>
+
+<section class="dark band" id="funktionen" aria-labelledby="h-fun">
+  <h2 id="h-fun">See it in action</h2>
+  <div class="viewer">
+    <div class="tabs" id="tabs" role="tablist" aria-label="Features" aria-orientation="vertical"></div>
+    <div class="panel" id="panel" role="tabpanel" tabindex="0">
+      <img id="shot" src="chat.gif" width="900" height="568" alt="Chats from four platforms in one window, a spammer gets a timeout, then subs, bits, Kicks and channel points show up in color in the chat">
+      <p id="caption">All chats run in one window. Delete, timeout and ban work right on the message, with a quick “Sure?” first. Subs, bits, Kicks and redeemed channel points stand out in color.</p>
+    </div>
+  </div>
+</section>
+
+<section class="dark band" aria-labelledby="h-was">
+  <h2 id="h-was">What works on which platform</h2>
+  <div class="matrix" role="table" aria-labelledby="h-was">
+    <div role="row" class="mhead"><span role="columnheader">Platform</span><span role="columnheader">Read</span><span role="columnheader">Write</span><span role="columnheader">Moderate</span><span role="columnheader">Video</span></div>
+    <div role="row" style="--c:#a970ff"><b role="rowheader">Twitch</b><span role="cell">Yes</span><span role="cell">Yes</span><span role="cell">Yes</span><span role="cell">Yes</span></div>
+    <div role="row" style="--c:#53fc18"><b role="rowheader">Kick</b><span role="cell">Yes</span><span role="cell">Yes</span><span role="cell">Yes</span><span role="cell">Yes</span></div>
+    <div role="row" style="--c:#ff4b45"><b role="rowheader">YouTube</b><span role="cell">Yes</span><span role="cell">Yes*</span><span role="cell">Yes*</span><span role="cell">Yes</span></div>
+    <div role="row" style="--c:#25f4ee"><b role="rowheader">TikTok</b><span role="cell">Yes**</span><span role="cell" class="no">No</span><span role="cell" class="no">No</span><span role="cell" class="no">No</span></div>
+  </div>
+  <p class="small">* The setup is complicated because Google requires your own project for it.<br>** Unofficial: TikTok has no API for this, so reading may stop working.</p>
+</section>
+
+<section class="night band" id="obs" aria-labelledby="h-obs">
+  <div class="split">
+    <h2 id="h-obs">Chat, events and mod log right inside OBS</h2>
+    <div>
+      <p>Each dock has its own streamer, its own design and its own mod view. You can also show chat, viewer count and polls on stream as sources.</p>
+      <p>The “Multichat Dockmanager” switches between dock layouts, for example for streaming and recording. Nine OBS themes are included too.</p>
+      <p><a href="https://github.com/Backofenkartoffel/MultiChat-OBS-Tools">OBS Tools on GitHub</a> (Windows, OBS 32 or newer)</p>
+    </div>
+  </div>
+  <img class="wide" src="obs-docks.png" width="1920" height="1039" loading="lazy" alt="OBS Studio with three MultiChat docks: events with subs, bits, Kicks and a raid, the mod log below, and the chat">
+</section>
+
+<section class="dark band" id="installieren" aria-labelledby="h-inst">
+  <h2 id="h-inst">Install</h2>
+  <div class="two">
+    <div>
+      <h3>Windows</h3>
+      <p>Download the setup and run it. A wizard asks whether you want only MultiChat or the OBS Tools as well, and where to put it.</p>
+      <p><a class="btn" href="https://github.com/Backofenkartoffel/MultiChat/releases/latest/download/MultiChat-Setup.exe">Download MultiChat-Setup.exe</a></p>
+      <p><strong>Windows shows a warning?</strong> The file is not signed yet. Continue with “More info” and “Run anyway”. Some virus scanners may also report it as suspicious. Only download MultiChat from GitHub. If you are unsure, <a href="https://github.com/Backofenkartoffel/MultiChat#build-it-yourself">build the file yourself</a>.</p>
+    </div>
+    <div id="linux">
+      <h3>Linux</h3>
+      <p>Get the file for your system from the <a href="https://github.com/Backofenkartoffel/MultiChat/releases/latest">download page</a> and install it:</p>
+      <dl>
+        <dt>Ubuntu 22.04 or newer, Debian 13, Mint, Pop!_OS</dt><dd><code>sudo apt install ./multichat_*_all.deb</code></dd>
+        <dt>Fedora</dt><dd><code>sudo dnf install ./multichat-*.rpm</code></dd>
+        <dt>openSUSE Tumbleweed</dt><dd><code>sudo zypper install --allow-unsigned-rpm ./multichat-*.rpm</code></dd>
+        <dt>Arch, Manjaro and others</dt><dd>Unpack the <code>.tar.gz</code> archive and run <code>./install.sh</code></dd>
+      </dl>
+    </div>
+  </div>
+  <p>A version for macOS is being tested.</p>
+</section>
+
+<section class="dark band" id="einrichten" aria-labelledby="h-ein">
+  <h2 id="h-ein">Set up only as much as you need</h2>
+  <ul class="pills">
+    <li style="--c:#53fc18;--w:62%"><b>Read</b><span>The channel name is enough</span></li>
+    <li style="--c:#a970ff;--w:80%"><b>Chat</b><span>Sign in to the platform once</span></li>
+    <li style="--c:#ff4b45;--w:100%"><b>Moderate</b><span>Sign in, and the streamer must have made you a mod</span></li>
+  </ul>
+  <div class="two">
+    <div>
+      <h3>Popout chat</h3>
+      <p>Easier to set up, but it uses more memory and CPU and only works on Windows. You sign in on the real site of the platform, and the sign-in stays on your PC. Deleting single messages does not work this way, and on YouTube there are no mod actions.</p>
+    </div>
+    <div>
+      <h3>Official way</h3>
+      <p>Uses few resources and has all mod actions. For this you create a free “app” on the platform once:</p>
+      <details><summary>Twitch</summary><p>Create an app in the <a href="https://dev.twitch.tv/console/apps/create">Twitch console</a>: redirect URL <code>http://localhost</code>, category Chat Bot, client type Public. Enter the client ID in MultiChat and click “Sign in to Twitch”. Twitch requires two-factor authentication for this.</p></details>
+      <details><summary>Kick</summary><p>Create an app in the <a href="https://kick.com/settings/developer">Kick settings</a>: redirect URL <code>http://localhost:8765/kick/callback</code>. Permissions: read user, read channel, write to chat, ban, moderate chat messages. Enter the client ID and secret and click “Sign in to Kick”. Kick requires two-factor authentication for this.</p></details>
+      <details><summary>YouTube (complicated)</summary><p>You need a free Google project. The eight steps are in the <a href="https://github.com/Backofenkartoffel/MultiChat#set-up">guide on GitHub</a>. Google limits how much you can do per day, which is enough for about 50 bans at most.</p></details>
+    </div>
+  </div>
+</section>
+
+<section class="dark band" id="datenschutz" aria-labelledby="h-dat">
+  <div class="split">
+    <h2 id="h-dat">MultiChat only runs on your computer</h2>
+    <div>
+      <p>There is no server and no tracking. Sign-ins and settings are stored encrypted on your side. If there is no keyring on Linux, MultiChat says so in the settings.</p>
+      <p>It only connects to the platforms you enter (for Kick including its chat service Pusher), to BetterTTV, FrankerFaceZ and 7TV for emotes and to GitHub for updates. The search in the channel list also asks Twitch, Kick and YouTube for the name you type.</p>
+    </div>
+  </div>
+  <div class="split">
+    <h2>Built by a mod</h2>
+    <div>
+      <p>“I moderate a multistream and got tired of jumping between four chats. That's how MultiChat started.”</p>
+      <p>AI (Claude) wrote about 98% of the code. The ideas and most of the design come from the developer, who tries out new versions personally. You can read, use and change the code.</p>
+      <p><a href="https://github.com/Backofenkartoffel/MultiChat/issues">Report a bug or suggest something</a></p>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer class="band">
+  <a class="brand" href="#oben"><img src="logo.svg" alt="" width="40" height="40">MultiChat</a>
+  <p><a href="https://github.com/Backofenkartoffel/MultiChat">Source code</a> <a href="https://github.com/Backofenkartoffel/MultiChat/releases">All versions</a> <a href="https://github.com/Backofenkartoffel/MultiChat/blob/main/LICENSE">MIT license</a> <a href="index.html" lang="de" hreflang="de">Deutsch</a></p>
+  <p class="small">A private project. It is not affiliated with Twitch, Kick, YouTube, TikTok, BetterTTV, FrankerFaceZ or 7TV.</p>
+</footer>
+<script src="site.js"></script>
+</body>
+</html>
