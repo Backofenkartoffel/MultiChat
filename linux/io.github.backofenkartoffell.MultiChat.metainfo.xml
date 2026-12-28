@@ -5,7 +5,7 @@
   <summary>Twitch, Kick, YouTube and TikTok chat in one window</summary>
   <summary xml:lang="de">Chats von Twitch, Kick, YouTube und TikTok in einem Fenster</summary>
   <metadata_license>CC0-1.0</metadata_license>
-  <project_license>LicenseRef-proprietary</project_license>
+  <project_license>MIT</project_license>
   <developer id="io.github.backofenkartoffell"><name>Backofenkartoffel</name></developer>
   <description>
     <p>Shows the chats of a streamer in one window and lets you write and moderate on Twitch, Kick and YouTube.</p>

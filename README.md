@@ -296,7 +296,7 @@ I moderate a multistream and got tired of jumping between four chats. That's how
 
 I don't know much about coding: AI (Claude) wrote about 98% of the code. The ideas and most of the design are mine, and I try out new versions myself. Every week I try to find bugs and add new ideas.
 
-The code is open, so you can read all of it. Something broken or missing? [Let me know](https://github.com/Backofenkartoffel/MultiChat/issues).
+The code is open source under the [MIT license](LICENSE), so you can read, use and change all of it. Something broken or missing? [Let me know](https://github.com/Backofenkartoffel/MultiChat/issues).
 
 ## Privacy
 
@@ -326,7 +326,7 @@ The code is open, so you can read all of it. Something broken or missing? [Let m
 **Windows:** Needs Python 3. `start.bat` runs it straight from the source, `bauen.ps1` builds the setup file. For the OBS plugin, the repo [MultiChat-OBS-Tools](https://github.com/Backofenkartoffel/MultiChat-OBS-Tools) has to be next to it, already built.
 
 ```powershell
-python -m pip install pyinstaller pywebview
+python -m pip install -r requirements.txt
 powershell -ExecutionPolicy Bypass -File bauen.ps1
 ```
 
@@ -335,6 +335,12 @@ powershell -ExecutionPolicy Bypass -File bauen.ps1
 **New version:** Raise `VERSION` in `version.py`, build, and upload the files as a release with a matching tag, for example `v1.0.1`. The texts in the code are German, the English ones are in `web/en.json`.
 
 </details>
+
+## License and code signing policy
+
+MultiChat is licensed under the [MIT license](LICENSE). The [OBS Tools](https://github.com/Backofenkartoffel/MultiChat-OBS-Tools) included in the Windows version are licensed under the GPL 2, bundled libraries such as Python, pywebview, Python.NET and WebView2 under their own licenses.
+
+The Windows files are not signed yet, it is planned: [Code signing policy](CODE_SIGNING.md)
 
 ---
 

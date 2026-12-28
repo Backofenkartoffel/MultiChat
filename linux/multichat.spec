@@ -4,7 +4,7 @@ Name:           multichat
 Version:        %{fassung}
 Release:        1
 Summary:        Twitch, Kick, YouTube and TikTok chat in one window
-License:        LicenseRef-Proprietary
+License:        MIT
 URL:            https://github.com/Backofenkartoffel/MultiChat
 BuildArch:      noarch
 BuildRequires:  python3

@@ -1,0 +1,36 @@
+name: Windows
+on:
+  push:
+    branches: [main, windows]
+    paths: ["*.py", "web/**", "icon.ico", "bauen.ps1", "requirements.txt", ".github/workflows/windows.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+
+jobs:
+  bauen:
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with: { path: MultiChat, persist-credentials: false }
+      # Das OBS-Plugin wird aus seinem eigenen Quellcode mitgebaut. Fester Stand: MultiChat OBS Tools 2.0.0
+      - uses: actions/checkout@v4
+        with:
+          repository: Backofenkartoffel/MultiChat-OBS-Tools
+          ref: ba6d925786fef61a73a57f1c99cb95f8d8fd1efb
+          path: MultiChat-OBS-Tools
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.14.7" }
+      - run: python -m pip install --disable-pip-version-check -r MultiChat/requirements.txt
+      - run: ./MultiChat-OBS-Tools/bauen.ps1
+      - run: ./MultiChat/bauen.ps1
+      - name: Angaben pruefen
+        run: |
+          $v = python -c "import sys; sys.path.insert(0, 'MultiChat'); import version; print(version.VERSION)"
+          $i = (Get-Item MultiChat/dist/MultiChat-Setup.exe).VersionInfo
+          if ($i.ProductName -ne 'MultiChat' -or $i.ProductVersion -ne $v) { throw "Falsche Angaben: $($i.ProductName) $($i.ProductVersion)" }
+          Get-FileHash MultiChat/dist/MultiChat-Setup.exe | Format-List
+      - uses: actions/upload-artifact@v4
+        with: { name: windows, path: MultiChat/dist/MultiChat-Setup.exe, if-no-files-found: error }
