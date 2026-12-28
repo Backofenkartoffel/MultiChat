@@ -9,8 +9,8 @@
 <link rel="alternate" hreflang="de" href="index.html">
 <link rel="alternate" hreflang="en" href="en.html">
 <link rel="icon" href="logo.svg" type="image/svg+xml">
-<script>/* Animationen: nach Systemeinstellung, bis jemand den Schalter benutzt */
-{ let m; try { m = localStorage.getItem("motion"); } catch {} document.documentElement.classList.toggle("motion", m ? m === "on" : !matchMedia("(prefers-reduced-motion: reduce)").matches); }</script>
+<script>/* Animationen: an, bis jemand sie mit dem Schalter ausschaltet */
+{ let m; try { m = localStorage.getItem("motion"); } catch {} document.documentElement.classList.toggle("motion", m !== "off"); }</script>
 <link rel="preload" href="archivo.ttf" as="font" type="font/ttf" crossorigin>
 <link rel="stylesheet" href="site.css">
 </head>
