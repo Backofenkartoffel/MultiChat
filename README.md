@@ -27,16 +27,16 @@ Click a line to see the feature.
 
 All chats run in one window. Delete, timeout and ban work right on the message, with a quick “Sure?” first. Subs, bits, Kicks and redeemed channel points stand out in color.
 
-![Chats from four platforms in one window, a spammer gets a timeout, then subs and bits show up in color in chat and under Events](docs/chat.gif)
+![Chats from four platforms in one window, a spammer gets a timeout, then subs, bits, Kicks and channel points show up in color in chat and under Events](docs/chat.gif)
 
 </details>
 
 <details name="preview">
 <summary><b>Switch streamers</b></summary>
 
-One profile per streamer, dots show who is live where. One click hides or shows the mod tools.
+The channel list shows your favorites and who you follow, with viewer counts. One click switches to another streamer, another one hides or shows the mod tools.
 
-![Switching from one streamer to the next at the top, then the mod tools are hidden and shown again](docs/streamer.gif)
+![Switching from one streamer to the next in the channel list, then the mod tools are hidden and shown again](docs/streamer.gif)
 
 </details>
 
@@ -88,9 +88,9 @@ Watch the stream alongside, drag the size, place the chat below, right or left.
 <details name="preview">
 <summary><b>Design</b></summary>
 
-Color schemes, accent colors and transparent glass with adjustable frosting.
+Ten themes from plain to XP and Terminal, accent colors and transparent glass with adjustable frosting.
 
-![Switching between dark, light, OLED black and glass, then the frosted glass gets blurrier step by step](docs/design.gif)
+![Switching between dark, light, OLED black and glass, then the frosted glass gets blurrier step by step, finally Neon, Terminal, XP, Pixel and Pastel](docs/design.gif)
 
 </details>
 

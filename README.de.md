@@ -27,16 +27,16 @@ Ein Klick auf eine Zeile zeigt die Funktion.
 
 Alle Chats laufen in einem Fenster. Löschen, Timeout und Bann gehen direkt an der Nachricht, mit einer kurzen Rückfrage. Subs, Bits, Kicks und eingelöste Kanalpunkte fallen farbig auf.
 
-![Chats von vier Plattformen in einem Fenster, ein Spammer bekommt einen Timeout, dann erscheinen Subs und Bits farbig im Chat und unter Events](docs/de/chat.gif)
+![Chats von vier Plattformen in einem Fenster, ein Spammer bekommt einen Timeout, dann erscheinen Subs, Bits, Kicks und Kanalpunkte farbig im Chat und unter Events](docs/de/chat.gif)
 
 </details>
 
 <details name="vorschau">
 <summary><b>Streamer wechseln</b></summary>
 
-Ein Profil je Streamer, Punkte zeigen, wer wo live ist. Die Mod-Werkzeuge lassen sich mit einem Klick aus- und einblenden.
+Die Kanalliste zeigt deine Favoriten und wem du folgst, mit Zuschauerzahlen. Ein Klick wechselt zum anderen Streamer. Die Mod-Werkzeuge lassen sich mit einem Klick aus- und einblenden.
 
-![Oben wird von einem Streamer zum nächsten gewechselt, dann werden die Mod-Werkzeuge aus- und wieder eingeblendet](docs/de/streamer.gif)
+![In der Kanalliste wird von einem Streamer zum nächsten gewechselt, dann werden die Mod-Werkzeuge aus- und wieder eingeblendet](docs/de/streamer.gif)
 
 </details>
 
@@ -88,9 +88,9 @@ Den Stream dazu ansehen, die Größe ziehen, den Chat unten, rechts oder links z
 <details name="vorschau">
 <summary><b>Design</b></summary>
 
-Farbschemas, Akzentfarben und durchsichtiges Glas mit stufenlosem Milchglas.
+Zehn Designs von schlicht bis XP und Terminal, Akzentfarben und durchsichtiges Glas mit stufenlosem Milchglas.
 
-![Wechsel zwischen Dunkel, Hell, OLED-Schwarz und Glas, dann wird das Milchglas stufenlos unschärfer](docs/de/design.gif)
+![Wechsel zwischen Dunkel, Hell, OLED-Schwarz und Glas, dann wird das Milchglas stufenlos unschärfer, zum Schluss Neon, Terminal, XP, Pixel und Pastell](docs/de/design.gif)
 
 </details>
 
