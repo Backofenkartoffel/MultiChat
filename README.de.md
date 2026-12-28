@@ -4,6 +4,8 @@
 
 # MultiChat
 
+[![Version](https://img.shields.io/github/v/release/Backofenkartoffel/MultiChat?label=Version&color=9146ff)](https://github.com/Backofenkartoffel/MultiChat/releases/latest) [![Downloads](https://img.shields.io/github/downloads/Backofenkartoffel/MultiChat/total?label=Downloads&color=2ea8e5)](https://github.com/Backofenkartoffel/MultiChat/releases) [![Windows](https://img.shields.io/github/actions/workflow/status/Backofenkartoffel/MultiChat/windows.yml?branch=main&label=Windows)](https://github.com/Backofenkartoffel/MultiChat/actions/workflows/windows.yml) [![Linux](https://img.shields.io/github/actions/workflow/status/Backofenkartoffel/MultiChat/linux.yml?branch=main&label=Linux)](https://github.com/Backofenkartoffel/MultiChat/actions/workflows/linux.yml) [![Lizenz](https://img.shields.io/badge/Lizenz-MIT-53fc18)](LICENSE)
+
 **Twitch, Kick, YouTube und TikTok in einem Chatfenster.** Mitlesen, mitschreiben und moderieren, ohne zwischen Tabs zu springen. Für Windows und Linux.
 
 ### [Download für Windows herunterladen](https://github.com/Backofenkartoffel/MultiChat/releases/latest/download/MultiChat-Setup.exe) · [Download für Linux](#linux) · [Werkzeuge für OBS](https://github.com/Backofenkartoffel/MultiChat-OBS-Tools)
