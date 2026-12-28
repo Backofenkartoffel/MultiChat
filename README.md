@@ -23,7 +23,7 @@ Click a line to see the feature.
 <details name="preview" open>
 <summary><b>Chat and moderation</b></summary>
 
-All chats run in one window. Delete, timeout and ban work right on the message, with a quick “Sure?” first. Subs, bits and Kicks stand out in color.
+All chats run in one window. Delete, timeout and ban work right on the message, with a quick “Sure?” first. Subs, bits, Kicks and redeemed channel points stand out in color.
 
 ![Chats from four platforms in one window, a spammer gets a timeout, then subs and bits show up in color in chat and under Events](docs/chat.gif)
 
@@ -126,9 +126,9 @@ Save all settings to a file encrypted with your password, and restore them on an
 </details>
 
 <details name="preview">
-<summary><b>Usage and memory limit</b> · new</summary>
+<summary><b>Usage and memory limit</b></summary>
 
-Four performance profiles from “Very low” to “High” set animations and emotes to match your computer in one step. If you like, the top bar shows how much CPU and memory MultiChat uses and how many messages come in. You can set a memory limit and stop animated emotes. The new “Both” tab shows the mod log and events together.
+Four performance profiles from “Very low” to “High” set animations and emotes to match your computer in one step. If you like, the top bar shows how much CPU and memory MultiChat uses and how many messages come in. You can set a memory limit and stop animated emotes. The “Both” tab shows the mod log and events together.
 
 ![The usage next to the platforms at the top, the mod log and events in one list on the right](docs/usage.png)
 
@@ -150,6 +150,8 @@ Accounts, credentials and deleted messages disappear, so nothing shows up on str
 ### Windows
 
 Download [MultiChat-Setup.exe](https://github.com/Backofenkartoffel/MultiChat/releases/latest/download/MultiChat-Setup.exe) and run it. A wizard asks whether you want only MultiChat or the OBS Tools as well, and where to put it. Run the file again later to repair, add the OBS Tools or remove everything. You can change the location at any time in the settings under “General”, MultiChat then moves itself. The file is not signed. If Windows warns you about it, continue with “More info” and “Run anyway”.
+
+Some virus scanners, including Microsoft Defender, may report the file as suspicious. This is fairly common for unsigned programs that unpack themselves on start. Only download MultiChat from here. If you are unsure, read the code and [build the file yourself](#build-it-yourself).
 
 ### Linux
 
@@ -249,7 +251,8 @@ The setup is cumbersome because Google requires your own project for it. You don
 - Suggestions while typing: emotes, names after @ and commands after /
 - Arrow up in the text field brings back what you sent before, as in a terminal
 - Replies to you and @mentions stand out
-- Subs, gifted subs, bits and Kicks in color in the chat and collected under “Events”, along with raids
+- Subs, gifted subs, bits, Kicks and redeemed channel points (Twitch and Kick) in color in the chat and collected under “Events”, along with raids
+- When someone celebrates a renewed sub on Kick, the number of months is shown
 - Search by name or message, highlight users and words, hide individual people
 
 **Moderation**
@@ -307,12 +310,15 @@ The code is open, so you can read all of it. Something broken or missing? [Let m
 - **Kick:** MultiChat reads the chat through the same unofficial access as the Kick website. If Kick changes it, reading may stop working.
 - **Chat modes** like slow mode or followers only can only be changed for Twitch, Kick does not offer this.
 - **Polls:** Twitch and YouTube only let the streamer start real polls, Kick has no interface for it. So MultiChat counts numbers typed in chat. If you are signed in as the streamer yourself, you can also start a real Twitch poll.
+- **Channel points:** On Twitch, MultiChat only sees rewards redeemed with a message, and not their name. Channel points do not appear in the chat source for your stream.
 - **YouTube:** Only bans made through MultiChat can be undone.
 - **TikTok** has no API for this. MultiChat opens the live page invisibly in the background, without signing in. This takes performance and may stop working.
 - **Animations:** If your system is set to reduced motion, they are off until you turn them on.
 - **BetterTTV and FrankerFaceZ** only have channel emotes for Twitch. MultiChat also shows them in the same streamer's Kick chat.
 
 </details>
+
+<a id="build-it-yourself"></a>
 
 <details>
 <summary><b>Build it yourself</b></summary>

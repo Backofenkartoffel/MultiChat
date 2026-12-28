@@ -23,7 +23,7 @@ Ein Klick auf eine Zeile zeigt die Funktion.
 <details name="vorschau" open>
 <summary><b>Chat und Moderation</b></summary>
 
-Alle Chats laufen in einem Fenster. Löschen, Timeout und Bann gehen direkt an der Nachricht, mit einer kurzen Rückfrage. Subs, Bits und Kicks fallen farbig auf.
+Alle Chats laufen in einem Fenster. Löschen, Timeout und Bann gehen direkt an der Nachricht, mit einer kurzen Rückfrage. Subs, Bits, Kicks und eingelöste Kanalpunkte fallen farbig auf.
 
 ![Chats von vier Plattformen in einem Fenster, ein Spammer bekommt einen Timeout, dann erscheinen Subs und Bits farbig im Chat und unter Events](docs/de/chat.gif)
 
@@ -126,9 +126,9 @@ Alle Einstellungen in eine Datei sichern, verschlüsselt mit deinem Passwort, un
 </details>
 
 <details name="vorschau">
-<summary><b>Auslastung und RAM-Grenze</b> · neu</summary>
+<summary><b>Auslastung und RAM-Grenze</b></summary>
 
-Vier Leistungsprofile von „Sehr niedrig“ bis „Hoch“ stellen Animationen und Emotes in einem Schritt passend zu deinem Rechner ein. Auf Wunsch steht oben, wie viel Prozessor und Arbeitsspeicher MultiChat braucht und wie viele Nachrichten kommen. Du kannst eine Grenze für den Arbeitsspeicher setzen und bewegte Emotes anhalten. Der neue Reiter „Beides“ zeigt Mod-Protokoll und Events zusammen.
+Vier Leistungsprofile von „Sehr niedrig“ bis „Hoch“ stellen Animationen und Emotes in einem Schritt passend zu deinem Rechner ein. Auf Wunsch steht oben, wie viel Prozessor und Arbeitsspeicher MultiChat braucht und wie viele Nachrichten kommen. Du kannst eine Grenze für den Arbeitsspeicher setzen und bewegte Emotes anhalten. Der Reiter „Beides“ zeigt Mod-Protokoll und Events zusammen.
 
 ![Oben neben den Plattformen die Auslastung, rechts Mod-Protokoll und Events in einer Liste](docs/de/usage.png)
 
@@ -150,6 +150,8 @@ Konten, Zugangsdaten und gelöschte Texte verschwinden, damit im Stream nichts z
 ### Windows
 
 [MultiChat-Setup.exe](https://github.com/Backofenkartoffel/MultiChat/releases/latest/download/MultiChat-Setup.exe) herunterladen und starten. Ein Assistent fragt, ob du nur MultiChat oder auch die OBS Tools möchtest und wohin es soll. Startest du die Datei später noch einmal, kannst du reparieren, die OBS Tools ergänzen oder alles entfernen. Den Speicherort änderst du jederzeit in den Einstellungen unter „Allgemein“, MultiChat zieht dann selbst um. Die Datei ist nicht signiert. Warnt Windows davor, geht es über „Weitere Informationen“ und „Trotzdem ausführen“ weiter.
+
+Einzelne Virenscanner, auch Microsoft Defender, können die Datei als verdächtig melden. Das kommt bei unsignierten Programmen, die sich beim Start selbst entpacken, öfter vor. Lade MultiChat nur von hier herunter. Wenn du unsicher bist, lies den Code und [baue die Datei selbst](#selbst-bauen).
 
 ### Linux
 
@@ -249,7 +251,8 @@ Die Einrichtung ist umständlich, weil Google dafür ein eigenes Projekt verlang
 - Vorschläge beim Tippen: Emotes, Namen nach @ und Befehle nach /
 - Pfeil nach oben im Textfeld holt deine letzten Nachrichten zurück, wie in einem Terminal
 - Antworten an dich und @Erwähnungen fallen auf
-- Subs, verschenkte Subs, Bits und Kicks farbig im Chat und gesammelt unter „Events“, dort auch Raids
+- Subs, verschenkte Subs, Bits, Kicks und eingelöste Kanalpunkte (Twitch und Kick) farbig im Chat und gesammelt unter „Events“, dort auch Raids
+- Feiert jemand auf Kick sein verlängertes Abo, steht die Zahl der Monate dabei
 - Suche nach Name oder Nachricht, Nutzer und Wörter farbig hervorheben, einzelne Leute ausblenden
 
 **Moderation**
@@ -307,12 +310,15 @@ Der Code ist offen, du kannst alles nachlesen. Etwas funktioniert nicht oder feh
 - **Kick:** Den Chat liest MultiChat über denselben inoffiziellen Zugang wie die Kick-Webseite. Ändert Kick daran etwas, kann das Mitlesen ausfallen.
 - **Chatmodi** wie Slow-Mode oder Nur-Follower lassen sich nur für Twitch umschalten, Kick bietet das nicht an.
 - **Umfragen:** Echte Umfragen darf bei Twitch und YouTube nur der Streamer starten, Kick hat dafür keine Schnittstelle. MultiChat zählt deshalb Nummern im Chat. Wer selbst als Streamer angemeldet ist, kann auch eine echte Twitch-Umfrage starten.
+- **Kanalpunkte:** Bei Twitch sieht MultiChat nur Belohnungen, die mit Text eingelöst werden, und nicht deren Namen. In der Chat-Quelle für den Stream erscheinen Kanalpunkte nicht.
 - **YouTube:** Aufheben lassen sich nur Banns, die über MultiChat kamen.
 - **TikTok** bietet keine Schnittstelle an. MultiChat öffnet die Live-Seite unsichtbar im Hintergrund, ohne Anmeldung. Das braucht Leistung und kann ausfallen.
 - **Animationen:** Steht dein System auf weniger Bewegung, sind sie aus, bis du sie einschaltest.
 - **BetterTTV und FrankerFaceZ** haben Kanal-Emotes nur für Twitch. MultiChat zeigt sie auch im Kick-Chat desselben Streamers.
 
 </details>
+
+<a id="selbst-bauen"></a>
 
 <details>
 <summary><b>Selbst bauen</b></summary>
