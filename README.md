@@ -72,7 +72,7 @@ Emotes, names and commands show up while you type. Tab inserts them, Enter still
 
 Replies to you and @mentions stand out. For mods, MultiChat can also mark insults in over 30 languages and show what they mean. Nothing is censored in chat, the asterisks are only in this picture.
 
-![A reply and a mention are framed in purple, three insults in different languages are marked in red, then the two switches in the settings](docs/highlights.gif)
+![A reply and a mention are framed, three insults in different languages are marked with a warning label, then the two switches in the settings](docs/highlights.gif)
 
 </details>
 

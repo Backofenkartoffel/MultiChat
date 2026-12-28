@@ -72,7 +72,7 @@ Beim Tippen erscheinen passende Emotes, Namen und Befehle. Tab fügt sie ein, En
 
 Antworten an dich und @Erwähnungen fallen auf. Für Mods kann MultiChat außerdem Beleidigungen in über 30 Sprachen markieren und zeigen, was sie bedeuten. Im Chat wird nichts zensiert, die Sternchen gibt es nur in diesem Bild.
 
-![Eine Antwort und eine Erwähnung sind lila umrahmt, drei Beleidigungen in verschiedenen Sprachen rot markiert, dann die zwei Schalter in den Einstellungen](docs/de/highlights.gif)
+![Eine Antwort und eine Erwähnung sind umrahmt, drei Beleidigungen in verschiedenen Sprachen mit Warnschild markiert, dann die zwei Schalter in den Einstellungen](docs/de/highlights.gif)
 
 </details>
 
