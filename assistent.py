@@ -4,14 +4,13 @@ Das Fenster zeigt web/setup.html, die Arbeit macht installer.py. Updates aus der
 """
 import ctypes
 import json
-import os
 import re
 import subprocess
 import sys
-import tempfile
 import threading
 import time
 import urllib.request
+from ctypes import wintypes
 from pathlib import Path
 
 import ablage
@@ -81,6 +80,10 @@ class Bridge:
         self._closed = True
         if start:
             installer._spawn([str(installer.home() / "MultiChat.exe"), "--sprache", sprache.lang])
+            until = time.monotonic() + 12  # die Seite zeigt so lange, dass MultiChat startet. Sonst stuende ein paar Sekunden gar nichts da
+            while time.monotonic() < until and not ready(self._port):
+                time.sleep(0.2)
+        self._window.hide()  # sofort weg, das Aufraeumen dahinter braucht einen Moment
         self._window.destroy()
 
     def _work(self, job):
@@ -114,17 +117,37 @@ def german():
     return ctypes.windll.kernel32.GetUserDefaultUILanguage() & 0x3FF == 0x07
 
 
+def mouse():
+    """Wo die Maus gerade ist."""
+    at = wintypes.POINT()
+    ctypes.windll.user32.GetCursorPos(ctypes.byref(at))
+    return at
+
+
+def center(window):
+    """Mitten auf den Bildschirm, auf dem die Maus ist. Von selbst setzt Windows das Fenster jedes Mal an eine andere Stelle."""
+    user = ctypes.windll.user32
+    user.MonitorFromPoint.argtypes, user.MonitorFromPoint.restype = [wintypes.POINT, wintypes.DWORD], wintypes.HMONITOR
+    user.GetMonitorInfoW.argtypes = [wintypes.HMONITOR, ctypes.c_void_p]
+    info = (wintypes.DWORD * 10)(40)  # Laenge, ganzer Bildschirm, Flaeche ohne Taskleiste, Merkmale
+    handle, box = wintypes.HWND(window.native.Handle.ToInt64()), wintypes.RECT()
+    if user.GetMonitorInfoW(user.MonitorFromPoint(mouse(), 2), ctypes.byref(info)) and user.GetWindowRect(handle, ctypes.byref(box)):
+        left, top, right, bottom = (ctypes.c_long(v).value for v in info[5:9])
+        user.SetWindowPos(handle, None, (left + right - box.right + box.left) // 2, (top + bottom - box.bottom + box.top) // 2, 0, 0, 0x15)  # nur verschieben
+
+
 def show(port, page=""):
     """Zeigt den Assistenten bis zum Schliessen. False, wenn das Fenster gar nicht erst aufging."""
     import webview
     sprache.lang = "de" if german() else "en"
     bridge = Bridge(port, page)
     bridge._window = webview.create_window("MultiChat Setup", html=(WEB / "setup.html").read_text("utf-8"), js_api=bridge,
-                                           width=640, height=670, resizable=False, background_color="#14161a")
+                                           width=640, height=670, resizable=False, background_color="#000000")
 
     def closing():
         return not bridge._busy  # mitten in der Arbeit nicht schliessen
     bridge._window.events.closing += closing
+    bridge._window.events.before_show += center
     try:
         webview.start(gui="edgechromium")
     except Exception as e:  # meist fehlt WebView2
@@ -198,6 +221,7 @@ def with_progress(port, text, job):
         window = webview.create_window("MultiChat", html=(WEB / "laden.html").read_text("utf-8"), width=340, height=260, resizable=False,
                                        frameless=True, easy_drag=True, on_top=True, background_color="#14161a")
         window.events.closing += lambda: bool(state.get("done"))
+        window.events.before_show += center
         webview.start(run, window, gui="edgechromium")
     except Exception as e:  # meist fehlt WebView2, dann eben ohne Fenster
         print("Ladefenster:", e)
@@ -210,17 +234,5 @@ def with_progress(port, text, job):
 
 
 def from_copy(page):
-    """Die installierte EXE kann sich nicht selbst ersetzen oder loeschen, darum laeuft der Assistent dann aus einer Kopie."""
-    folder = Path(tempfile.mkdtemp(prefix="multichat-setup-"))
-    copy = folder / "MultiChat-Setup.exe"
-    installer.shutil.copyfile(sys.executable, copy)
-    installer._spawn([str(copy), "--seite", page])
-
-
-def tidy():
-    """Raeumt die Kopie aus from_copy() weg, sobald sie beendet ist."""
-    exe = Path(sys.executable)
-    if exe.parent.name.startswith("multichat-setup-") and exe.parent.parent.resolve() == Path(tempfile.gettempdir()).resolve():
-        subprocess.Popen('cmd /d /c "for /l %i in (1,1,20) do @if exist "%MC_DIR%" (ping -n 4 127.0.0.1 >nul & del /q "%MC_EXE%" & rmdir "%MC_DIR%")"',
-                         env={**os.environ, "MC_EXE": str(exe), "MC_DIR": str(exe.parent)},
-                         cwd=tempfile.gettempdir(), creationflags=subprocess.CREATE_NO_WINDOW)
+    """Das installierte Programm kann sich nicht selbst ersetzen oder loeschen, darum laeuft der Assistent dann aus einer Kopie."""
+    installer._spawn([str(installer.clone()), "--seite", page])

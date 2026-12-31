@@ -99,14 +99,28 @@ class Store:
         self.path, self.lock = path, threading.RLock()
         self.cfg, self.secret = {}, {}
         if path.exists():
+            text = self._read(path)
             try:
-                raw = json.loads(path.read_text("utf-8"))
+                raw = json.loads(text)
                 data = json.loads(ablage.unlock(raw["daten"]))
                 self.cfg, self.secret = data["cfg"], data["secret"]
             except (OSError, ValueError, KeyError, TypeError) as e:
                 # Zum Beispiel von einem anderen PC kopiert. Nicht ueberschreiben, beiseitelegen.
                 os.replace(path, path.with_suffix(".unlesbar"))
                 print(f"Hinweis: gespeicherte Daten nicht lesbar ({e}). Bitte neu einrichten.")
+
+    @staticmethod
+    def _read(path):
+        """Ein Virenscanner oder eine Sicherung haelt die Datei manchmal kurz fest. Das heisst nicht, dass sie kaputt ist."""
+        for attempt in range(12):
+            try:
+                return path.read_text("utf-8")
+            except UnicodeDecodeError:
+                return ""  # kein Text: beiseitelegen
+            except OSError:
+                if attempt == 11:
+                    raise
+                time.sleep(0.25)
 
     def save(self):
         with self.lock:
@@ -122,11 +136,19 @@ class Store:
 
 # App und OBS-Dock zeigen dieselben Daten. Aendert sich etwas, erfahren es alle offenen Seiten sofort.
 changed, revision = threading.Condition(), 1
-store = Store(DATA)
+try:
+    store = Store(DATA)
+except OSError as e:  # lieber gar nicht starten als leer: Das naechste Speichern wuerde alles ueberschreiben
+    print("Einstellungen nicht lesbar:", e)
+    if "--obs" not in sys.argv:  # OBS versucht es von selbst wieder
+        installer.message("MultiChat kann seine Einstellungen gerade nicht lesen. Es ist nichts verloren. Bitte starte MultiChat gleich noch einmal.\n\n"
+                          f"MultiChat cannot read its settings right now. Nothing is lost. Please start MultiChat again in a moment.\n\n{e}", error=True)
+    raise SystemExit(1)
 # Neue Nutzer starten auf Englisch. Wer MultiChat schon vor der Sprachauswahl hatte, behaelt Deutsch.
 # "seen": Version, deren Update-Hinweis schon bestaetigt ist. "tour": Einfuehrung steht noch aus.
 if not store.cfg:
-    store.cfg.update(seen=installer.VERSION, tour=True, lang="en", profile="")  # Leistungsprofil: fragt die Tour
+    store.cfg.update(seen=installer.VERSION, tour=True, lang="en", profile="",  # Leistungsprofil: fragt die Tour
+                     theme="oled", accent="#ff5c6c")  # nur fuer Neue. Wer nie ein Design gewaehlt hat, behaelt Dunkel mit Lila
 if store.cfg.get("lang") not in sprache.LANGS:
     store.cfg["lang"] = "de"
 sprache.lang = store.cfg["lang"]
@@ -1342,7 +1364,27 @@ def clean_muted(raw):
 
 
 def post_config(p):
+    """Uebernimmt Einstellungen ganz oder gar nicht."""
     had_tray = store.cfg.get("tray", True)
+    with store.lock:
+        old, secret, lang = copy.deepcopy(store.cfg), dict(store.secret), sprache.lang
+        try:
+            take_config(p)
+            store.save()
+        except Exception:
+            for now, before in ((store.cfg, old), (store.secret, secret)):
+                now.clear()
+                now.update(before)
+            sprache.lang = lang
+            raise
+    if "theme" in p and hasattr(frame, "theme"):  # Mac: die Titelleiste gehoert dem System und folgt dem Design
+        frame.theme(THEMES[store.cfg.get("theme", "dark")])
+    if store.cfg.get("tray", True) != had_tray and window:
+        threading.Thread(target=switch_tray, daemon=True).start()
+    return status()
+
+
+def take_config(p):
     with store.lock:
         if p.get("profile") in PROFILES:
             store.cfg.update(PROFILES[p["profile"]], profile=p["profile"])
@@ -1418,12 +1460,6 @@ def post_config(p):
                 store.secret[key] = str(p[key]).strip()
         if not fits_profile():  # etwas davon einzeln geaendert
             store.cfg["profile"] = "custom"
-        store.save()
-    if "theme" in p and hasattr(frame, "theme"):  # Mac: die Titelleiste gehoert dem System und folgt dem Design
-        frame.theme(THEMES[store.cfg.get("theme", "dark")])
-    if store.cfg.get("tray", True) != had_tray and window:
-        threading.Thread(target=switch_tray, daemon=True).start()
-    return status()
 
 
 # ---------- Backup ----------
@@ -2173,8 +2209,15 @@ class Handler(BaseHTTPRequestHandler):
             self.reply(404, {"error": tr("Nicht gefunden")})
 
     def post(self):
-        size = int(self.headers.get("Content-Length") or 0)
-        raw = self.rfile.read(size) if size <= (2_500_000 if self.path.startswith("/api/backup/") else 100_000) else b""
+        size = self.headers.get("Content-Length") or "0"
+        if not re.fullmatch(r"[0-9]{1,15}", size):
+            raise ApiError(400, tr("Ungültige Anfrage"))
+        size = int(size)
+        if size > (2_500_000 if self.path.startswith("/api/backup/") else 100_000):
+            while size > 0 and (part := self.rfile.read(min(size, 1 << 16))) and size < 10_000_000:  # sonst bricht die Verbindung ab, bevor die Antwort ankommt
+                size -= len(part)
+            raise ApiError(413, tr("Das ist zu groß"))
+        raw = self.rfile.read(size)
         # Eigener Header: den koennen fremde Webseiten nicht mitschicken.
         if self.headers.get("X-MultiChat") != "1":
             raise ApiError(403, tr("Nicht erlaubt"))
@@ -2217,6 +2260,9 @@ def renew_plugin():
             obs.install()
     except OSError as e:
         print("OBS-Plugin:", e)
+    if sys.platform == "win32" and installer.frozen():
+        time.sleep(15)  # nach einem Umzug schliesst die Kopie gerade erst ihr Ladefenster
+        installer.tidy()
 
 
 def main():

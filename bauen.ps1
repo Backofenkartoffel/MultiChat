@@ -12,10 +12,8 @@ if (-not (Test-Path obs\multichat-obs.dll)) { throw 'obs\multichat-obs.dll fehlt
 New-Item -ItemType Directory -Force build | Out-Null
 & $python angaben.py build\angaben.txt
 if ($LASTEXITCODE) { throw 'Angaben fehlgeschlagen' }
-& $python -m PyInstaller --noconfirm --log-level WARN --onefile --windowed --name MultiChat-Setup `
-  --version-file "$PSScriptRoot\build\angaben.txt" --icon "$PSScriptRoot\icon.ico" --add-data "$PSScriptRoot\web;web" --add-data "$PSScriptRoot\obs;obs" `
-  --workpath build --specpath build --distpath dist server.py
+& $python -m PyInstaller --noconfirm --log-level WARN --workpath build --distpath dist windows.spec
 if ($LASTEXITCODE) { throw 'Bauen fehlgeschlagen' }
-# Dieselbe EXE unter anderem Namen installiert nur das OBS-Plugin und was es braucht.
+# Dieselbe Setup-Datei unter anderem Namen installiert nur das OBS-Plugin und was es braucht.
 Copy-Item dist\MultiChat-Setup.exe dist\MultiChat-OBS-Setup.exe
 Get-FileHash dist\MultiChat-Setup.exe

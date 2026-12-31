@@ -30,11 +30,15 @@ def _get(url, body=None):
         return r.read().decode("utf-8", "replace")
 
 
+def _place(channel):
+    """Adresse des Kanals: Kanal-ID (UC...) oder Handle, auch mit Umlauten."""
+    return f"channel/{channel}" if re.fullmatch(r"UC[\w-]{22}", channel) else "@" + urllib.parse.quote(channel)
+
+
 def find_live(channel):
     """Video-ID des laufenden Streams. channel ist ein Handle ohne @ oder eine Kanal-ID (UC...)."""
-    path = f"channel/{channel}" if re.fullmatch(r"UC[\w-]{22}", channel) else "@" + urllib.parse.quote(channel)
     try:
-        page = _get(f"{WEB}/{path}/live")
+        page = _get(f"{WEB}/{_place(channel)}/live")
     except urllib.error.HTTPError as e:
         raise NotFound() if e.code == 404 else OSError(f"YouTube {e.code}")
     m = re.search(r'<link rel="canonical" href="https://www\.youtube\.com/watch\?v=([\w-]{11})"', page)
@@ -57,7 +61,7 @@ def viewers(video):
 
 def avatar(channel):
     """Profilbild des Kanals, "" wenn keins dasteht."""
-    page = _get(f"{WEB}/{'channel/' if re.fullmatch(r'UC[-_a-zA-Z0-9]{22}', channel) else '@'}{channel}")
+    page = _get(f"{WEB}/{_place(channel)}")
     m = re.search(r'<meta property="og:image" content="([^"]+)"', page)
     return re.sub(r"=s\d+-", "=s88-", m.group(1)) if m else ""
 

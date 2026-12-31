@@ -12,18 +12,20 @@ if [ ! -f "$APP/start.py" ] || [ ! -f "$APP/paket" ]; then
   exit 1
 fi
 
-for f in server sprache tiktok youtube version ablage fenster installer milchglas obs start symbol; do
+for f in server sprache bildrate popout tiktok youtube version ablage fenster installer milchglas obs start symbol; do
   rm -f "${APP:?}/${f:?}.py"
 done
 rm -f "${APP:?}/paket"
-rm -f "${APP:?}/web/app.js" "${APP:?}/web/en.json" "${APP:?}/web/index.html" "${APP:?}/web/style.css"
+rm -f "${APP:?}/web/app.js" "${APP:?}/web/en.json" "${APP:?}/web/index.html" "${APP:?}/web/style.css" "${APP:?}/web/insults.txt" "${APP:?}/web/pixel.ttf"
 rm -f "${APP:?}/webview/__init__.py" "${APP:?}/webview/errors.py"
+rm -f "${APP:?}/__pycache__/"*.pyc "${APP:?}/webview/__pycache__/"*.pyc
 rm -f "${T:?}/bin/multichat"
 rm -f "${T:?}/share/applications/${ID:?}.desktop"
 rm -f "${T:?}/share/icons/hicolor/scalable/apps/${ID:?}.svg"
 rm -f "${T:?}/share/metainfo/${ID:?}.metainfo.xml"
 # Leere Ordner; in share/multichat koennen noch deine Daten liegen, dann bleibt er
-rmdir "$APP/web" "$APP/webview" 2>/dev/null || true
+rmdir "$APP/web" "$APP/__pycache__" "$APP/webview/__pycache__" "$APP/webview" 2>/dev/null || true
+rmdir "$APP" 2>/dev/null || true
 
 echo "MultiChat ist entfernt / removed."
 echo "Einstellungen / settings: ${XDG_DATA_HOME:-$HOME/.local/share}/multichat"

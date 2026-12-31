@@ -2,7 +2,7 @@ name: Windows
 on:
   push:
     branches: [main, windows]
-    paths: ["*.py", "web/**", "icon.ico", "bauen.ps1", "requirements.txt", ".github/workflows/windows.yml"]
+    paths: ["*.py", "web/**", "icon.ico", "bauen.ps1", "windows.spec", "requirements.txt", ".github/workflows/windows.yml"]
   workflow_dispatch:
 permissions:
   contents: read
@@ -25,7 +25,9 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-python@v5
         with: { python-version: "3.14.7" }
-      - run: python -m pip install --disable-pip-version-check -r MultiChat/requirements.txt
+      # PyInstaller aus seinem Quellcode, samt eigenem Startprogramm. Das fertige steckt auch in viel Schadsoftware, darum misstrauen ihm Virenscanner
+      - run: python -m pip install --disable-pip-version-check --no-binary pyinstaller -r MultiChat/requirements.txt
+        env: { PYINSTALLER_COMPILE_BOOTLOADER: "1" }
       - run: ./MultiChat-OBS-Tools/bauen.ps1
       # Kurzer PATH, sonst packt PyInstaller Windows-Dateien anderer Programme dieses Rechners mit ein
       - run: |

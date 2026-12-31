@@ -1,6 +1,7 @@
 """Installieren, Aktualisieren und Entfernen von MultiChat (nur Windows).
 
-Die Setup-Datei ist dieselbe EXE unter dem Namen MultiChat-Setup.exe.
+Installiert ist MultiChat ein Ordner: MultiChat.exe und daneben _internal mit Python und den Seiten, damit sich beim Start
+nichts entpacken muss. MultiChat-Setup.exe ist dasselbe Programm in einer Datei, mit dieser MultiChat.exe darin (windows.spec).
 """
 import ctypes
 import hashlib
@@ -19,12 +20,15 @@ from pathlib import Path
 import obs
 import popout
 import sprache
+import verknuepfung
 from sprache import tr
 from version import DOWNLOAD, LATEST, REPO, VERSION
 
 ASSET = "MultiChat-Setup.exe"
 UNINSTALL_KEY = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\MultiChat"
 MAX_SIZE = 200_000_000
+INNER = "_internal"
+HALF = ("MultiChat.neu", INNER + ".neu", INNER + ".alt")  # Reste einer abgebrochenen Installation
 
 
 def frozen():
@@ -111,65 +115,29 @@ def start_update(update, show=True):
     """Laedt die neue Version, prueft sie und startet deren Setup. Danach muss sich die App beenden."""
     if not getattr(sys, "frozen", False):
         raise OSError(tr("Updates gehen nur in der EXE. Im Quellcode bitte 'git pull' benutzen."))
-    path = Path(tempfile.mkdtemp(prefix="multichat-")) / ASSET
+    path = Path(tempfile.mkdtemp(prefix=COPY)) / ASSET  # raeumt tidy() beim naechsten Start weg
     h, size = hashlib.sha256(), 0
-    with _get(update["url"], 60) as r, open(path, "wb") as f:
-        while chunk := r.read(1 << 16):
-            size += len(chunk)
-            if size > MAX_SIZE:
-                raise OSError(tr("Update-Datei ist unerwartet groß"))
-            h.update(chunk)
-            f.write(chunk)
-    if h.hexdigest() != update["sha256"]:
+    try:
+        with _get(update["url"], 60) as r, open(path, "wb") as f:
+            while chunk := r.read(1 << 16):
+                size += len(chunk)
+                if size > MAX_SIZE:
+                    raise OSError(tr("Update-Datei ist unerwartet groß"))
+                h.update(chunk)
+                f.write(chunk)
+        if h.hexdigest() != update["sha256"]:
+            raise OSError(tr("Update-Datei ist beschädigt und wurde verworfen"))
+    except Exception:
         shutil.rmtree(path.parent, ignore_errors=True)
-        raise OSError(tr("Update-Datei ist beschädigt und wurde verworfen"))
+        raise
     _spawn([str(path), "--install", "--update", "--ziel", str(Path(sys.executable).parent),
             "--sprache", sprache.lang, *([] if show else ["--still"])])
 
 
 # ---------- Installation ----------
 
-SHORTCUTS = r"""
-$ErrorActionPreference = 'Stop'
-$s = New-Object -ComObject WScript.Shell
-foreach ($d in $env:MC_WHERE -split ',') {
-  $l = $s.CreateShortcut((Join-Path ([Environment]::GetFolderPath($d)) 'MultiChat.lnk'))
-  $l.TargetPath = $env:MC_EXE; $l.WorkingDirectory = $env:MC_DIR; $l.Description = 'Read and moderate Twitch and Kick chat'
-  $l.Save()
-}
-"""
-REMOVE_SHORTCUTS = r"""
-$s = New-Object -ComObject WScript.Shell
-foreach ($d in 'Programs', 'Desktop') {
-  $p = Join-Path ([Environment]::GetFolderPath($d)) 'MultiChat.lnk'
-  if ((Test-Path -LiteralPath $p) -and $s.CreateShortcut($p).TargetPath -eq $env:MC_EXE) { Remove-Item -LiteralPath $p }
-}
-"""
-
-
-# Zeigt auf den neuen Ort, was vorher auf den alten zeigte. Geloeschte Verknuepfungen kommen nicht wieder.
-MOVE_SHORTCUTS = r"""
-$ErrorActionPreference = 'Stop'
-$s = New-Object -ComObject WScript.Shell
-foreach ($d in 'Programs', 'Desktop') {
-  $p = Join-Path ([Environment]::GetFolderPath($d)) 'MultiChat.lnk'
-  if (Test-Path -LiteralPath $p) {
-    $l = $s.CreateShortcut($p)
-    if ($l.TargetPath -eq $env:MC_WHERE) { $l.TargetPath = $env:MC_EXE; $l.WorkingDirectory = $env:MC_DIR; $l.Save() }
-  }
-}
-"""
-
-
-def _powershell(script, exe, where="Programs,Desktop"):
-    ps = Path(os.environ["SystemRoot"]) / "System32/WindowsPowerShell/v1.0/powershell.exe"
-    subprocess.run([str(ps), "-NoProfile", "-NonInteractive", "-Command", script], check=True,
-                   capture_output=True, timeout=60,
-                   creationflags=subprocess.CREATE_NO_WINDOW, env={**os.environ, "MC_EXE": str(exe), "MC_DIR": str(exe.parent), "MC_WHERE": where})
-
-
 def shortcuts(where):
-    _powershell(SHORTCUTS, home() / "MultiChat.exe", ",".join(where))
+    verknuepfung.create(where, home() / "MultiChat.exe")
 
 
 def _quit_running(port):
@@ -184,14 +152,54 @@ def _quit_running(port):
 progress = lambda part: None  # setzt assistent.with_progress(): 0 bis 1 fuer den Ladebalken
 
 
-def _copy(src, dst, start, end):
-    """Kopiert in Stuecken und meldet den Fortschritt."""
-    size, done = max(1, Path(src).stat().st_size), 0
-    with open(src, "rb") as a, open(dst, "wb") as b:
-        while chunk := a.read(1 << 20):
-            b.write(chunk)
-            done += len(chunk)
-            progress(start + (end - start) * done / size)
+def _own():
+    """Woraus dieses Programm besteht: MultiChat.exe und der Ordner mit dem Rest."""
+    inner = Path(sys._MEIPASS)
+    packed = inner / "app" / "MultiChat.exe"  # nur im Setup
+    return packed if packed.is_file() else Path(sys.executable), inner
+
+
+def _copy(exe, inner, to_exe, to_inner, end):
+    """Kopiert das Programm in Stuecken und meldet den Fortschritt bis end."""
+    _drop(to_inner)
+    files = [(exe, to_exe)]
+    for folder, folders, names in os.walk(inner):
+        if Path(folder) == Path(inner):
+            folders[:] = [f for f in folders if f != "app"]
+        files += [(Path(folder) / n, to_inner / Path(folder).relative_to(inner) / n) for n in names]
+    size, done = max(1, sum(a.stat().st_size for a, _ in files)), 0
+    for src, dst in files:
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        with open(src, "rb") as a, open(dst, "wb") as b:
+            while chunk := a.read(1 << 20):
+                b.write(chunk)
+                done += len(chunk)
+                progress(end * done / size)
+
+
+def _swap(target):
+    """Setzt die fertig kopierte Fassung an die Stelle der alten. PermissionError, solange die alte noch laeuft: dann bleibt alles, wie es war."""
+    exe, inner = target / "MultiChat.exe", target / INNER
+    new_exe, new, old = (target / n for n in HALF)
+    if exe.exists():
+        with open(exe, "r+b"):  # gesperrt, solange sie laeuft
+            pass
+    _drop(old)
+    had = inner.is_dir()
+    if had:
+        os.replace(inner, old)
+    try:
+        os.replace(new, inner)
+        try:
+            os.replace(new_exe, exe)
+        except OSError:
+            os.replace(inner, new)
+            raise
+    except OSError:
+        if had:
+            os.replace(old, inner)
+        raise
+    shutil.rmtree(old, ignore_errors=True)
 
 
 def _register(target):
@@ -212,29 +220,38 @@ def _register(target):
 def install(target, update, port, links=True, show=True, register=False):
     """register: in Windows eintragen, auch wenn dort bisher nichts installiert war."""
     target = Path(target) if target else home()
-    exe, src = target / "MultiChat.exe", Path(sys.executable)
+    exe = target / "MultiChat.exe"
     target.mkdir(parents=True, exist_ok=True)
-    tmp = target / "MultiChat.neu"
-    _copy(src, tmp, 0, .4)
+    _copy(*_own(), target / HALF[0], target / HALF[1], .4)
     _quit_running(port)
     for attempt in range(60):  # die alte EXE ist gesperrt, bis sie sich beendet hat
         try:
-            os.replace(tmp, exe)
+            _swap(target)
             break
         except PermissionError:
             _quit_running(port)  # das OBS-Plugin koennte sie inzwischen neu gestartet haben
             if attempt == 59:
-                tmp.unlink(missing_ok=True)
+                (target / HALF[0]).unlink(missing_ok=True)
+                _drop(target / HALF[1])
                 raise OSError(tr("MultiChat läuft noch. Bitte das Fenster schließen und Setup nochmal starten."))
             time.sleep(0.5)
     progress(.6)
-    old = default_dir() / "daten.json"  # beim Entfernen behaltene Einstellungen, siehe remove()
-    if not (target / "daten.json").exists() and old.is_file() and not old.with_name("MultiChat.exe").exists():
-        shutil.move(old, target / "daten.json")
+    kept = default_dir()  # beim Entfernen behaltene Einstellungen und Anmeldungen, siehe remove()
+    if not (target / "daten.json").exists() and (kept / "daten.json").is_file() and not (kept / "MultiChat.exe").exists():
+        if (kept / popout.FOLDER).is_dir() and not (target / popout.FOLDER).exists():
+            try:
+                shutil.move(kept / popout.FOLDER, target / popout.FOLDER)
+            except OSError as e:  # dann eben neu anmelden
+                print("Popout-Anmeldung:", e)
+        shutil.move(kept / "daten.json", target / "daten.json")
+        try:
+            kept.rmdir()  # nur wenn leer
+        except OSError:
+            pass
     if register or target.resolve() == home().resolve():
         _register(target)
         if links and not update:  # bei Updates geloeschte Verknuepfungen nicht wieder anlegen
-            _powershell(SHORTCUTS, exe)
+            verknuepfung.create(verknuepfung.FOLDERS, exe)
     if show:  # sonst startet das OBS-Plugin MultiChat selbst wieder
         _spawn([str(exe)])
 
@@ -274,38 +291,68 @@ def remove(port, data):
             if attempt == 59:
                 raise OSError(tr("MultiChat läuft noch. Bitte das Fenster schließen und Setup nochmal starten."))
             time.sleep(0.5)
-    _powershell(REMOVE_SHORTCUTS, exe)
+    for name in (INNER, *HALF[1:]):
+        _drop(target / name)
+    verknuepfung.remove(exe)
     obs.remove()
     try:
         winreg.DeleteKey(winreg.HKEY_CURRENT_USER, UNINSTALL_KEY)
     except FileNotFoundError:
         pass
-    if data:
-        _drop(target / popout.FOLDER)
-    for name in ("MultiChat.neu", *(("daten.json", "daten.tmp", "daten.unlesbar") if data else ())):
-        (target / name).unlink(missing_ok=True)
+    (target / HALF[0]).unlink(missing_ok=True)
+    if data:  # auch, was von einer frueheren Installation im ueblichen Ordner liegt, ausser dort ist noch ein MultiChat
+        for folder in {target, usual} if not (usual / "MultiChat.exe").exists() else {target}:
+            _drop(folder / popout.FOLDER)
+            for name in ("daten.json", "daten.tmp", "daten.unlesbar", "daten.json.vorher", "daten.unlesbar.vorher"):
+                (folder / name).unlink(missing_ok=True)
     if (target / "daten.json").is_file() and target.resolve() != usual.resolve():  # dort sucht install() danach
         usual.mkdir(parents=True, exist_ok=True)
         shutil.move(target / "daten.json", usual / "daten.json")
         if (target / popout.FOLDER).is_dir():
             _drop(usual / popout.FOLDER)
             shutil.move(target / popout.FOLDER, usual / popout.FOLDER)
-    try:
-        target.rmdir()  # nur wenn leer: fremde Dateien bleiben erhalten
-    except OSError:
-        pass
+    for folder in (target, usual):
+        try:
+            folder.rmdir()  # nur wenn leer: fremde Dateien bleiben erhalten
+        except OSError:
+            pass
 
 
 DATA = ("daten.json", "daten.unlesbar")
 
 
 def _drop(folder):
-    """Loescht die Browser-Profile der Popout-Anmeldungen. Der Browser gibt sie erst kurz nach dem Beenden frei."""
+    """Loescht einen Ordner. Browser und Programm geben ihre Dateien erst kurz nach dem Beenden frei."""
     for _ in range(20):
         if not folder.is_dir():
             return
         shutil.rmtree(folder, ignore_errors=True)
         time.sleep(0.25)
+
+
+COPY = "multichat-setup-"
+
+
+def clone():
+    """Kopiert das installierte Programm in einen eigenen Ordner bei den temporaeren Dateien und gibt die neue EXE zurueck."""
+    exe, inner = _own()
+    folder = Path(tempfile.mkdtemp(prefix=COPY))
+    shutil.copyfile(exe, folder / ASSET)
+    shutil.copytree(inner, folder / INNER, ignore=lambda at, _: ["app"] if Path(at) == inner else [])
+    return folder / ASSET
+
+
+def tidy():
+    """Raeumt alte Kopien aus clone() und geladene Updates weg. Laeuft eine noch, laesst sich ihr Ordner nicht umbenennen, dann bleibt sie ganz."""
+    for p in Path(tempfile.gettempdir()).glob("multichat-*"):
+        old = re.fullmatch(r"multichat-[a-z0-9_]{8}", p.name) and [x.name for x in p.glob("*")] == [ASSET]  # Updates bis 3.1.5
+        if p.is_dir() and p != Path(sys.executable).parent and (old or p.name.startswith(COPY)):
+            try:
+                if not p.name.startswith(COPY + "weg-"):
+                    p = p.replace(p.with_name(COPY + "weg-" + p.name[len(COPY):]))
+                shutil.rmtree(p, ignore_errors=True)
+            except OSError:
+                pass
 
 
 def start_move(folder):
@@ -315,9 +362,7 @@ def start_move(folder):
     target = usable(folder)
     if target.resolve() == home().resolve():
         raise OSError(tr("MultiChat liegt schon in diesem Ordner."))
-    copy = Path(tempfile.mkdtemp(prefix="multichat-setup-")) / ASSET
-    shutil.copyfile(sys.executable, copy)
-    _spawn([str(copy), "--umzug", str(target), "--sprache", sprache.lang])
+    _spawn([str(clone()), "--umzug", str(target), "--sprache", sprache.lang])
 
 
 def move(folder, port):
@@ -326,8 +371,8 @@ def move(folder, port):
     exe, new = old / "MultiChat.exe", target / "MultiChat.exe"
     made = []
     try:
-        made.append(new)
-        _copy(exe, new, 0, .4)
+        made += [new, target / INNER]
+        _copy(exe, old / INNER, new, target / INNER, .4)
         for attempt in range(60):  # erst wenn die App zu ist, stehen ihre Daten fest
             _quit_running(port)
             try:
@@ -355,10 +400,10 @@ def move(folder, port):
                         raise OSError(tr("MultiChat läuft noch. Bitte das Fenster schließen und Setup nochmal starten."))
                     time.sleep(0.5)
         _register(target)
-        _powershell(MOVE_SHORTCUTS, new, str(exe))
+        verknuepfung.move(exe, new)
     except (OSError, subprocess.SubprocessError):
         for p in made:
-            p.unlink(missing_ok=True)
+            _drop(p) if p.is_dir() else p.unlink(missing_ok=True)
         if (old / popout.FOLDER).is_dir():
             _drop(target / popout.FOLDER)
         _register(old)
@@ -366,7 +411,8 @@ def move(folder, port):
         raise
     progress(.7)
     _spawn([str(new)])
-    _drop(old / popout.FOLDER)
+    for name in (popout.FOLDER, INNER, *HALF[1:]):
+        _drop(old / name)
     for p in (exe, *(old / n for n in (*DATA, "daten.tmp", "MultiChat.neu"))):
         try:
             p.unlink(missing_ok=True)
@@ -393,12 +439,9 @@ def handle(argv, port):
         if "--nur-obs" in argv:
             install_for_obs(port)
         elif "--umzug" in argv:
-            try:
-                folder = argv[argv.index("--umzug") + 1]
-                assistent.adopt(home())
-                assistent.with_progress(port, tr("MultiChat zieht um"), lambda: move(folder, port))
-            finally:
-                assistent.tidy()
+            folder = argv[argv.index("--umzug") + 1]
+            assistent.adopt(home())
+            assistent.with_progress(port, tr("MultiChat zieht um"), lambda: move(folder, port))
         elif not is_setup and "--install" not in argv:  # aus den Windows-Einstellungen
             assistent.from_copy("remove" if "--uninstall" in argv else "manage")
         elif "--install" not in argv:
@@ -407,7 +450,6 @@ def handle(argv, port):
                 if page in ("remove", "manage"):
                     raise OSError(tr("Meist fehlt die Microsoft Edge WebView2-Laufzeit."))
                 install_for_obs(port) if for_obs else install(None, False, port)
-            assistent.tidy()
         else:  # Updates aus der App laufen ohne Fragen
             target = argv[argv.index("--ziel") + 1] if "--ziel" in argv else None
             show, update = "--still" not in argv, "--update" in argv

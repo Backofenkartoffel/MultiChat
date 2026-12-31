@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <title>MultiChat Setup</title>
 <style>
-  :root { color-scheme: dark; --bg: #14161a; --panel: #1b1e24; --raised: #262a32; --line: #30353f; --text: #e8eaee; --dim: #9aa1ad; --accent: #a970ff; --danger: #ff6b62; }
+  :root { color-scheme: dark; --bg: #000; --panel: #0b0b0c; --raised: #151517; --line: #2a2a2e; --text: #e8eaee; --dim: #9aa1ad; --accent: #ff5c6c; --danger: #ff6b62; }
   * { box-sizing: border-box; }
   [hidden] { display: none !important; }
   body { margin: 0; height: 100vh; display: flex; flex-direction: column; background: var(--bg); color: var(--text); font: 14px/1.45 "Segoe UI", system-ui, sans-serif; user-select: none; }
@@ -129,7 +129,11 @@
     if (last === "remove" || last === "install" && options.app === false) { foot(button(tr("Schließen"), () => pywebview.api.close(), "primary")); return; }
     const open = el("input", { type: "checkbox", checked: true });
     $("main").append(el("label", { class: "check" }, open, el("span", {}, tr("MultiChat jetzt öffnen"))));
-    foot(button(tr("Fertig"), () => pywebview.api.close(open.checked), "primary"));
+    foot(button(tr("Fertig"), (e) => {
+      open.disabled = e.target.disabled = true; // gleich zeigen, dass der Klick angekommen ist
+      if (open.checked) { e.target.textContent = tr("MultiChat startet …"); $("title").textContent = tr("MultiChat startet …"); }
+      pywebview.api.close(open.checked);
+    }, "primary"));
   }
   function start() { show(d.installed ? d.page === "remove" && last !== "remove" ? "remove" : "manage" : "install"); }
   async function load(lang) {
