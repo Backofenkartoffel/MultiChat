@@ -366,6 +366,7 @@ function showWaiting() {
   measure(start, Math.max(1, all.length));
 }
 function add(m) {
+  m.sub ??= m.event === "sub";
   if (m.room.closed || VIEW === "events" && !m.event || STREAM && !forStream(m)) return;
   m.platform = m.room.platform;
   if (m.id && byId.has(m.platform + m.id)) return;
@@ -374,12 +375,12 @@ function add(m) {
   for (const x of awaited) if (x.hit(m)) x.seen = true;
   if (m.event && !DOCK) eventlog(m);
   if (m.quiet && VIEW !== "events") m.event = m.label = ""; // Raids und Spenden auf YouTube faerbt nur das Event-Dock
-  const node = m.node = el("div", { class: "msg " + m.platform + (m.system ? " system" : "") + (m.event ? " event " + m.event : "") + ((alt = !alt) ? " alt" : "") });
+  const node = m.node = el("div", { class: (struckIds.has(m.platform + m.quoteId) ? "quote-gone " : "") + (m.sub && keepsSubs() ? "keep " : "") + "msg " + m.platform + (m.system ? " system" : "") + (m.event ? " event " + m.event : "") + ((alt = !alt) ? " alt" : "") });
   if (m.quote) node.append(el("span", { class: "quote" }, tr("Antwort an {0}", m.quote)));
   node.append(el("time", {}, clock(m.time)));
   node.append(logo(m.platform));
   if (m.event) node.append(el("span", { class: "gift" }, m.label));
-  if (m.system) node.append(m.text);
+  if (m.system) node.append(...wording(m));
   else {
     node.append(...badgeNodes(m));
     const name = el("button", { class: "name", title: tr("Profil öffnen"), onclick: () => openCard(m) }, m.name);
@@ -393,6 +394,7 @@ function add(m) {
         toolButton("t-timeout", tr("10 Minuten Timeout"), () => act("timeout", m, { minutes: 10 })),
         toolButton("t-ban", tr("Bannen"), () => act("ban", m)))));
   }
+  if (m.sub && prefs.stream) insults ? subText(m) : showSubs();
   node.hidden = !matches(m);
   if (STREAM) fadeOut(m);
   messages.push(m);
@@ -469,7 +471,32 @@ async function loadBadges(room = rooms.twitch) {
   if (!room?.id || room.platform !== "twitch" || !prefs.badge_icons || !state.users.twitch) return;
   try { room.badges = await api("/api/twitch/badges?channel=" + room.id); redrawBadges(room); } catch { /* dann bleiben die allgemeinen */ }
 }
-const system = (room, text, extra) => push({ room, system: true, text, time: Date.now(), ...extra });
+// said: was der Zuschauer selbst dazu geschrieben hat, by: seine Nummer. Loescht ein Mod es, verschwindet nur dieser Teil.
+const system = (room, head, { said = "", ...extra } = {}) => push({ room, system: true, head, said, text: [head, said].filter(Boolean).join(": "), time: Date.now(), ...extra });
+const wording = (m) => m.said ? [m.head, said(m, (m.head ? ": " : "") + m.said)] : [m.text];
+function said(m, text) {
+  const span = el("span", { class: "said" }, text);
+  if (m.sub) (m.spots ||= []).push([span, text]);
+  return span;
+}
+/* Was jemand zu seinem Sub schreibt, bleibt immer stehen, auch wenn ein Mod es loescht. Der Streaming-Modus verdeckt darin
+   nur Beleidigungen. In der OBS-Quelle macht das clean(). Ist der Filter dort aus, verschwinden geloeschte ganz. */
+const keepsSubs = () => !STREAM || streamOpts.insults;
+function subText(m) {
+  const shown = (parts) => !prefs.stream ? parts : insults ? censor(parts) : ["…"];
+  for (const [span, text] of m.spots || []) span.textContent = shown([text]).join("");
+  if (!m.system) m.node.querySelector(".body").replaceChildren(...withEmotes(shown(m.parts)));
+}
+let subsWait = false;
+async function showSubs() {
+  const all = () => { for (const m of new Set([...messages, ...logged])) if (m.sub && m.node) subText(m); };
+  all();
+  if (!prefs.stream || insults || subsWait) return;
+  subsWait = true;
+  while (prefs.stream && !insults) { await loadInsults(); if (!insults) await wait(300); }
+  subsWait = false;
+  all();
+}
 // Subs und Spenden (Bits, Kicks) bekommen eine Farbe und ein Schildchen, damit sie im Chat auffallen
 const subs = (n) => ({ event: "sub", label: "★ " + (n > 1 ? tr("{0} Subs", n) : "Sub") });
 const raid = (n) => ({ event: "raid", label: "➜ Raid" + (n > 0 ? " " + n : ""), quiet: true });
@@ -776,14 +803,24 @@ function paintDesign(d) {
   if (was !== light()) for (const m of messages) if (!m.system) m.node.querySelector(".name").style.color = readable(m.color, m.name);
 }
 
-function strike(room, test, note) {
-  for (const m of messages) {
-    if (m.room !== room || m.system || m.gone || !test(m)) continue;
+const struckIds = new Set(); // geloeschte Nachrichten, auch fuer Antworten, die erst danach kommen
+const logged = [];           // Events in der Seitenleiste. Sie stehen dort laenger als im Chat
+// what: { id } eine Nachricht, { user } alles von jemandem, {} der ganze Chat
+function strike(room, what, note) {
+  const hit = (id, user) => what.id ? id === what.id : what.user ? user === what.user : true;
+  if (what.id) struckIds.add(room.platform + what.id);
+  for (const m of new Set([...messages, ...logged])) {
+    if (m.room !== room) continue;
+    if (m.quote && hit(m.quoteId, m.quoteBy)) m.node.classList.add("quote-gone");
+    if (m.system && (!m.said || m.sub && keepsSubs()) || m.gone || !hit(m.id, m.userId ?? m.by)) continue;
     m.gone = true;
+    if (m.id) struckIds.add(m.platform + m.id);
+    for (const s of m.rows || []) s.classList.add("gone");
     if (moves("mod")) animate(m.node, "struck");
     m.node.classList.add("gone");
     m.node.append(el("span", { class: "note" }, note));
   }
+  for (const id of struckIds) { if (struckIds.size <= 3000) break; struckIds.delete(id); }
   if (card) renderHistory();
 }
 
@@ -818,12 +855,20 @@ function addLog(kind, make) {
 }
 function clearLogs() {
   const text = { modlog: tr("Bans, Timeouts und gelöschte Nachrichten erscheinen hier."), eventlog: tr("Subs, Bits, Kicks, Kanalpunkte und Raids erscheinen hier."), bothlog: tr("Mod-Aktionen und Events erscheinen hier zusammen.") };
+  logged.length = 0;
   for (const id in text) $(id).replaceChildren(el("p", { class: "empty" }, text[id]));
 }
 // Dieselben Events wie im eigenen Dock von OBS
 function eventlog(m) {
-  addLog("events", () => el("div", { class: `entry ${m.platform} event ${m.event}` }, el("time", {}, clock(m.time) + " "), logo(m.platform),
-    el("span", { class: "gift" }, m.label), m.system ? "" : el("b", {}, m.name + " "), m.text));
+  m.rows = [];
+  logged.push(m);
+  if (logged.length > 400) logged.shift();
+  addLog("events", () => {
+    const row = el("div", { class: `entry ${m.platform} event ${m.event}${m.sub ? " keep" : ""}` }, el("time", {}, clock(m.time) + " "), logo(m.platform),
+      el("span", { class: "gift" }, m.label), ...(m.system ? wording(m) : [el("b", {}, m.name + " "), said(m, m.text)]));
+    m.rows.push(row);
+    return row;
+  });
 }
 function modlog(room, text, user, secret) {
   if (room.closed) return;
@@ -977,7 +1022,7 @@ function setEmotes(t, channel, global) {
   Object.assign(extra[t], { channel: channel.map(tag), global: global.map(tag) });
   const all = Object.values(extra);
   codes = new Map([...all.flatMap((x) => x.global), ...all.flatMap((x) => x.channel)].map((e) => [e.code, e]));
-  for (const m of messages) if (!m.system) m.node.querySelector(".body").replaceChildren(...withEmotes(m.parts));
+  for (const m of messages) if (m.sub && !STREAM) subText(m); else if (!m.system) m.node.querySelector(".body").replaceChildren(...withEmotes(m.parts));
   if (!$("picker").hidden) showEmotes();
   follow();
 }
@@ -1361,10 +1406,12 @@ function censor(parts) {
   return out.map((p) => Array.isArray(p) ? p.join("") : p);
 }
 function clean(m) {
-  m.raw ??= { parts: m.parts, name: m.name || "", text: m.text };
-  const { parts, name, text } = m.raw, on = streamOpts.insults;
+  m.raw ??= { parts: m.parts, name: m.name || "", text: m.text, head: m.head ?? m.text, said: m.said || "" };
+  const { parts, name, head, said } = m.raw, on = streamOpts.insults;
   m.name = on ? censor([name])[0] : name;
-  if (m.system) m.text = on ? censor([text])[0] : text; else m.parts = on ? censor(parts) : parts;
+  if (!m.system) { m.parts = on ? censor(parts) : parts; return; }
+  [m.head, m.said] = on ? censor([head, said]) : [head, said];
+  m.text = [m.head, m.said].filter(Boolean).join(": ");
 }
 let held = []; // kommt, sobald die Liste der Beleidigungen da ist, vorher ginge etwas ungeprueft auf den Stream
 async function needInsults() {
@@ -1478,6 +1525,7 @@ function changeStream() {
   for (const m of messages.filter((x) => !x.demo)) {
     if (streamOpts.insults && !insults) { takeOut(m); if (m.raw) Object.assign(m, m.raw); held.push(m); continue; }
     clean(m); fadeOut(m); m.node.hidden = !matches(m);
+    m.node.classList.toggle("keep", m.sub && keepsSubs());
     if (m.system) continue;
     m.node.querySelector(".body").replaceChildren(...withEmotes(m.parts));
     m.node.querySelector(".name").textContent = m.name;
@@ -2455,7 +2503,7 @@ function onTwitch(line, ws, room) {
         color: t.color, badges, text, parts, time: +t["tmi-sent-ts"] || Date.now(),
         // Belohnungen ohne Text stehen bei Twitch nicht im Chat, und den Namen der Belohnung verraet Twitch hier nicht
         ...(+t.bits > 0 ? coins(+t.bits, "Bits") : t["custom-reward-id"] || t["msg-id"] === "highlighted-message" ? points() : {}),
-        to: t["reply-parent-user-login"], quote: t["reply-parent-msg-id"] ? `${t["reply-parent-display-name"]}: ${t["reply-parent-msg-body"]}` : "" });
+        to: t["reply-parent-user-login"], quote: t["reply-parent-msg-id"] ? `${t["reply-parent-display-name"]}: ${t["reply-parent-msg-body"]}` : "", quoteId: t["reply-parent-msg-id"], quoteBy: t["reply-parent-user-id"] });
       break;
     }
     case "USERNOTICE": {
@@ -2465,21 +2513,20 @@ function onTwitch(line, ws, room) {
       if (kind === "submysterygift") gifts.set(who, { left: +t["msg-param-mass-gift-count"] || 0, until: Date.now() + 60000 });
       const open = kind === "subgift" && gifts.get(who), part = open && open.left > 0 && Date.now() < open.until;
       if (part) open.left--;
-      system(room, [t["system-msg"], m.text].filter(Boolean).join(": "), part ? {} : /sub|paidupgrade|payforward/.test(kind) ? subs(+t["msg-param-mass-gift-count"]) : kind === "raid" ? raid(+t["msg-param-viewerCount"]) : {});
+      system(room, t["system-msg"] || "", { said: m.text, id: t.id, by: who, ...(part ? {} : /sub|paidupgrade|payforward/.test(kind) ? subs(+t["msg-param-mass-gift-count"]) : kind === "raid" ? raid(+t["msg-param-viewerCount"]) : {}) });
       break;
     }
     case "USERSTATE": room.said = room.mod = t.mod === "1" || /broadcaster/.test(t.badges || ""); header(); break;
     case "NOTICE": if (/suspend|exist/i.test(m.text)) setRoom(room, { live: false, text: m.text }); break;
     case "CLEARMSG": {
-      const x = byId.get("twitch" + t["target-msg-id"]);
-      strike(room, (y) => y === x, tr("gelöscht"));
+      strike(room, { id: t["target-msg-id"] || "?" }, tr("gelöscht"));
       modlog(room, tr("Nachricht von {0} gelöscht", t.login), null, m.text); break;
     }
     case "CLEARCHAT": {
       const id = t["target-user-id"];
-      if (!id) { strike(room, () => true, tr("geleert")); modlog(room, tr("Chat geleert")); break; }
+      if (!id) { strike(room, {}, tr("geleert")); modlog(room, tr("Chat geleert")); break; }
       const d = +t["ban-duration"], what = d ? `Timeout ${length(d / 60)}` : tr("gebannt");
-      strike(room, (y) => y.userId === id, what);
+      strike(room, { user: id }, what);
       modlog(room, `${m.text}: ${what}`, { room, platform: "twitch", userId: id, name: m.text });
     }
   }
@@ -2561,28 +2608,27 @@ function onKick(raw, ws, info, room) {
     case "MessageDeletedEvent": {
       const x = byId.get("kick" + d.message?.id);
       if (x?.gone) break;
-      strike(room, (y) => y === x, tr("gelöscht"));
+      strike(room, { id: d.message?.id || "?" }, tr("gelöscht"));
       modlog(room, x ? tr("Nachricht von {0} gelöscht", x.name) : tr("Nachricht gelöscht"), null, x?.text); break;
     }
     case "UserBannedEvent": {
       const min = d.duration || (Date.parse(d.expires_at) - Date.now()) / 60000;
       const what = d.permanent || !(min > 0) ? tr("gebannt") : `Timeout ${length(Math.max(1, Math.round(min)))}`;
-      strike(room, (y) => y.userId === String(d.user.id), what);
+      strike(room, { user: String(d.user.id) }, what);
       modlog(room, `${d.user.username}: ${what}${d.banned_by?.username ? tr(" durch ") + d.banned_by.username : ""}`, user(d.user)); break;
     }
     case "UserUnbannedEvent": modlog(room, tr("{0} entsperrt{1}", d.user.username, d.unbanned_by?.username ? tr(" durch ") + d.unbanned_by.username : "")); break;
-    case "ChatroomClearEvent": strike(room, () => true, tr("geleert")); modlog(room, tr("Chat geleert")); break;
+    case "ChatroomClearEvent": strike(room, {}, tr("geleert")); modlog(room, tr("Chat geleert")); break;
     case "SubscriptionEvent": system(room, tr("{0} hat abonniert{1}", d.username, d.months ? tr(" ({0} Monate)", d.months) : ""), subs()); break;
     case "GiftedSubscriptionsEvent": {
       const n = d.gifted_total || d.gifted_usernames?.length; // grosse Geschenke kommen in mehreren Teilen mit derselben Kennung
       system(room, tr("{0} verschenkt {1} Subs", d.gifter_username, n || ""), { ...subs(n), ...(d.correlation_id ? { id: "gift" + d.correlation_id } : {}) }); break;
     }
-    case "RewardRedeemedEvent": system(room, plainKick([tr("{0} löst „{1}“ ein", d.username, d.reward_title), d.user_input].filter(Boolean).join(": ")), points()); break;
+    case "RewardRedeemedEvent": system(room, tr("{0} löst „{1}“ ein", d.username, plainKick(d.reward_title)), { said: plainKick(d.user_input), by: d.user_id ? String(d.user_id) : "", ...points() }); break;
     case "KicksGifted": {
       const g = d.gift || {}, s = d.sender || {}, amount = +(g.amount ?? d.amount);
       if (!(amount > 0)) break;
-      const text = [tr("{0} schickt {1}", s.username || "?", g.name || "Kicks"), d.message || g.message].filter(Boolean).join(": ");
-      system(room, plainKick(text), { ...coins(amount, "Kicks"), id: "kicks" + (d.gift_transaction_id || [s.username, amount, d.created_at || Math.round(Date.now() / 3000)].join()) });
+      system(room, tr("{0} schickt {1}", s.username || "?", plainKick(g.name || "Kicks")), { said: plainKick(d.message || g.message), by: s.id ? String(s.id) : "", ...coins(amount, "Kicks"), id: "kicks" + (d.gift_transaction_id || [s.username, amount, d.created_at || Math.round(Date.now() / 3000)].join()) });
       break;
     }
     case "StreamHostEvent": system(room, tr("{0} hostet mit {1} Zuschauern", d.host_username, d.number_viewers), raid(d.number_viewers)); break;
@@ -2647,7 +2693,7 @@ function kickMessage(d, room) {
   const party = more?.celebration, renewed = d.type === "celebration" && /^subscription/.test(party?.type), months = +party?.total_months;
   push({ room, platform: "kick", ...(renewed ? { ...subs(), ...(months > 1 ? { label: "★ " + tr("{0} Monate Abo", months) } : {}) } : {}), userId: String(s.id), name: s.username, id: d.id, color: s.identity?.color, text: plainKick(d.content), parts: kickParts(String(d.content || "")),
     badges: kickBadges(s.identity),
-    time: Date.parse(d.created_at) || Date.now(), to: d.type === "reply" && os ? os.username : "", quote: d.type === "reply" && os ? `${os.username}: ${plainKick(o?.content)}` : "" });
+    time: Date.parse(d.created_at) || Date.now(), to: d.type === "reply" && os ? os.username : "", quote: d.type === "reply" && os ? `${os.username}: ${plainKick(o?.content)}` : "", quoteId: o?.id, quoteBy: os?.id ? String(os.id) : "" });
 }
 async function startKick(room) {
   if (room.closed || room.stop) return; // room.stop: laeuft schon, ein alter Wecker kam zu spaet
@@ -2678,14 +2724,14 @@ function onYoutube(e, room) {
     text: e.parts.map((p) => p.alt ?? p).join(""), parts: e.parts.map((p) => typeof p === "string" ? p : el("img", { src: p.img, alt: p.alt, title: p.alt })) });
   else if (e.type === "sys") system(room, e.text, paid(e));
   else if (e.type === "del") {
-    const x = byId.get("youtube" + e.id);
+    const x = byId.get("youtube" + e.id) || logged.find((m) => m.room === room && m.id === e.id);
     if (!x || x.gone) return;
-    strike(room, (y) => y === x, tr("gelöscht"));
+    strike(room, { id: e.id }, tr("gelöscht"));
     modlog(room, tr("Nachricht von {0} gelöscht", x.name), null, x.text);
   } else if (e.type === "ban") {
     // YouTube nennt weder Dauer noch Grund, nur dass alles von dieser Person verschwindet.
     const x = messages.find((m) => m.room === room && m.userId === e.user);
-    strike(room, (y) => y.userId === e.user, tr("entfernt"));
+    strike(room, { user: e.user }, tr("entfernt"));
     if (x) modlog(room, tr("{0}: gebannt oder Timeout", x.name), user(e.user, x.name));
   }
 }
@@ -3088,6 +3134,7 @@ function applyState(next) {
   Object.assign(prefs, next.prefs, DOCK ? dockPrefs : {});
   prefs.anim ??= !lessMotion.matches;
   document.body.classList.toggle("stream", prefs.stream);
+  if (wasStream !== prefs.stream) showSubs();
   document.body.classList.toggle("linux", state.system === "linux");
   document.body.classList.toggle("darwin", state.system === "darwin");
   document.body.classList.toggle("notray", !state.can_tray);
@@ -3096,7 +3143,7 @@ function applyState(next) {
   $("stream").setAttribute("aria-pressed", prefs.stream);
   $("stream").textContent = prefs.stream ? tr("Streaming-Modus: an") : tr("Streaming-Modus: aus");
   if (!$("setup").open) showDesign(prefs);
-  else if (wasStream !== prefs.stream) { showPrivate(); showBackup(); previewDesign(); }
+  else if (wasStream !== prefs.stream) { showPrivate(); showBackup(); previewDesign(); showPlace(); }
   showSide(); showLayout(); showLogTab();
   if (old.users.twitch !== next.users.twitch) { faces.clear(); if (rooms.twitch) checkMod(rooms.twitch); } // Twitch gibt Profilbilder nur Angemeldeten
   if (!mineTimer) mine = next.emotes;
@@ -3190,10 +3237,14 @@ function showTab(name) {
 /* Speicherort: MultiChat zieht mit seinen Daten selbst um, siehe move() in installer.py */
 let newPlace = "";
 async function showPlace() {
-  $("place-ask").hidden = true; $("place-pick").disabled = true;
+  $("place-ask").hidden = true; $("place-pick").disabled = true; $("place-path").textContent = $("place-text").textContent = newPlace = "";
   if (DOCK || state.system !== "win32") return;
+  // Der Pfad nennt den Benutzernamen. Die Seite weiss vor dem Server, dass der Streaming-Modus an ist.
+  const secret = () => { if (prefs.stream) $("place-path").textContent = tr("Im Streaming-Modus ausgeblendet"); return prefs.stream; };
+  if (secret()) return;
   try {
     const d = await api("/api/location");
+    if (secret()) return;
     $("place-path").textContent = d.folder; $("place-pick").disabled = !d.movable;
   } catch (e) { $("place-path").textContent = e.message; }
 }
@@ -3329,7 +3380,7 @@ function profileFields(name) {
 }
 const FPS_TEXT = { 30: tr("Entlastet langsame Rechner. Video und Chat laufen mit echten 30 FPS. Streams, die mit 60 senden, gibt es dann höchstens in 480p."),
   60: tr("Für Bildschirme mit mehr als 60 Hertz: Der Chat gleitet mit höchstens 60 FPS. Am Video ändert sich nichts."), 0: tr("Der Chat gleitet so schnell, wie dein Bildschirm kann. Am Video ändert sich nichts.") };
-const showFps = () => { $("fps-text").textContent = FPS_TEXT[f.fps.value]; };
+const showFps = () => { $("fps-text").textContent = f.fps.value === "30" && state.system !== "win32" ? tr("Entlastet langsame Rechner. Der Chat gleitet mit 30 FPS. Am Video ändert sich nichts.") : FPS_TEXT[f.fps.value]; };
 for (const x of f.fps) x.onchange = showFps;
 f.profile.onchange = () => {
   if (f.profile.value !== "custom") for (const [field, on] of profileFields(f.profile.value)) field.checked = on;

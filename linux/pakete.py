@@ -16,7 +16,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 APP = "io.github.backofenkartoffell.MultiChat"
 VERSION = re.search(r'VERSION = "(.+?)"', (ROOT / "version.py").read_text("utf-8")).group(1)
-SHARED = ("server.py", "sprache.py", "bildrate.py", "popout.py", "tiktok.py", "youtube.py", "version.py",
+SHARED = ("server.py", "sprache.py", "nachbar.py", "bildrate.py", "popout.py", "tiktok.py", "youtube.py", "version.py",
           "web/app.js", "web/en.json", "web/index.html", "web/insults.txt", "web/pixel.ttf", "web/style.css")
 LINUX = ("ablage.py", "fenster.py", "installer.py", "milchglas.py", "obs.py", "start.py", "symbol.py", "webview/__init__.py", "webview/errors.py")
 DEPENDS = ("python3 (>= 3.10), python3-gi, gir1.2-gtk-3.0, gir1.2-webkit2-4.1, gir1.2-secret-1, "

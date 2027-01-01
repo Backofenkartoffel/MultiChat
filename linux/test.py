@@ -6,6 +6,7 @@
 import faulthandler
 import json
 import os
+import subprocess
 import sys
 import threading
 import time
@@ -119,6 +120,11 @@ def scene():
     check("Backup zurueck", server.post_backup_check({"settings": inside}).get("streamers") == 1 and server.post_backup_load({})["version"] == installer.VERSION)
     for p in found:
         p.unlink()
+    if os.geteuid() == 0:  # ein anderes Konto auf demselben Rechner
+        ask = "import urllib.request as u, urllib.error as e\ntry: print(u.urlopen('http://%s:8765/api/status').status)\nexcept e.HTTPError as x: print(x.code)"
+        for host in ("localhost", "127.0.0.1"):
+            got = subprocess.run([sys.executable, "-c", ask % host], user=65534, group=65534, extra_groups=[], cwd="/", capture_output=True, text=True, timeout=20).stdout.strip()
+            check(f"Fremdes Konto abgewiesen ({host})", got == "403", got)
     js("openSetup('design')")
     time.sleep(1)
     if len(sys.argv) > 2:

@@ -1,5 +1,5 @@
 """Eine Stelle fuer die Versionsnummer, Windows und Linux benutzen dieselbe."""
-VERSION = "3.1.6"
+VERSION = "3.1.7"
 REPO = "Backofenkartoffel/MultiChat"
 # Die Update-Suche fragt nach der festen Nummer des Projekts. Sie bleibt, wenn das Konto oder das Projekt umbenannt wird,
 # und unter dem alten Namen kann niemand ein fremdes Update unterschieben.

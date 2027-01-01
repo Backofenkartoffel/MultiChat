@@ -12,7 +12,7 @@ if [ ! -f "$APP/start.py" ] || [ ! -f "$APP/paket" ]; then
   exit 1
 fi
 
-for f in server sprache bildrate popout tiktok youtube version ablage fenster installer milchglas obs start symbol; do
+for f in server nachbar sprache bildrate popout tiktok youtube version ablage fenster installer milchglas obs start symbol; do
   rm -f "${APP:?}/${f:?}.py"
 done
 rm -f "${APP:?}/paket"

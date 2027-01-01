@@ -6,6 +6,7 @@ und liest den Chat direkt, dieser Server kuemmert sich um Anmeldung, Tokens und 
 import base64
 import copy
 import datetime
+import errno
 import functools
 import hashlib
 import json
@@ -30,6 +31,7 @@ from pathlib import Path
 import ablage
 import fenster
 import installer
+import nachbar
 import obs
 import sprache
 import symbol
@@ -193,6 +195,13 @@ class Platform:
 
     def __init__(self):
         self.lock = threading.RLock()
+        self.pending = {}  # begonnene Anmeldungen im Browser
+
+    def begin(self):
+        """Merkt sich die letzten fuenf, damit ein zweiter Klick die schon offene Seite nicht entwertet."""
+        state, verifier = secrets.token_urlsafe(24), secrets.token_urlsafe(64)
+        self.pending = dict([*self.pending.items(), (state, verifier)][-5:])
+        return state, verifier
 
     @property
     def auth(self):
@@ -421,7 +430,6 @@ class Kick(Platform):
 
     def __init__(self):
         super().__init__()
-        self.pending = {}
         self.recents, self.recent_lock = {}, threading.Lock()  # Kanal -> (Zeit, Nachrichten)
 
     def credentials(self):
@@ -435,8 +443,7 @@ class Kick(Platform):
         c = self.credentials()
         if not (c["client_id"] and c["client_secret"]):
             raise ApiError(400, tr("Zuerst Kick Client-ID und Client-Secret eintragen"))
-        state, verifier = secrets.token_urlsafe(24), secrets.token_urlsafe(64)
-        self.pending = {state: verifier}
+        state, verifier = self.begin()
         challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
         return "https://id.kick.com/oauth/authorize?" + urllib.parse.urlencode({
             "response_type": "code", "client_id": c["client_id"], "redirect_uri": KICK_REDIRECT,
@@ -568,7 +575,6 @@ class Youtube(Platform):
 
     def __init__(self):
         super().__init__()
-        self.pending = {}
         self.chats = {}  # Video -> ID seines Livechats
 
     def credentials(self):
@@ -587,8 +593,7 @@ class Youtube(Platform):
         c = self.credentials()
         if not (c["client_id"] and c["client_secret"]):
             raise ApiError(400, tr("Zuerst YouTube Client-ID und Client-Secret eintragen"))
-        state, verifier = secrets.token_urlsafe(24), secrets.token_urlsafe(64)
-        self.pending = {state: verifier}
+        state, verifier = self.begin()
         challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
         return "https://accounts.google.com/o/oauth2/v2/auth?" + urllib.parse.urlencode({
             "response_type": "code", "client_id": c["client_id"], "redirect_uri": YOUTUBE_REDIRECT,
@@ -843,6 +848,12 @@ def streamers(guest=True):
         if not any(x[n] and x[n] == extra[n] for x in own for n in ("twitch", "kick", "youtube")):  # sonst inzwischen ein richtiges Profil
             found.append({"id": extra["id"], "name": extra["name"], **{n: extra.get(n, "") for n in CHANNELS}, "guest": True})
     return found
+
+
+def entered(name, channel):
+    """Gelesen werden nur Kanaele, die jemand eingetragen oder geoeffnet hat."""
+    if not channel or not any(x[name] == channel for x in streamers()):
+        raise ApiError(400, tr("Ungültiger Kanal"))
 
 
 def remember_guest(who):
@@ -1576,22 +1587,30 @@ def location():
     return {"folder": str(installer.home()), "movable": installer.frozen() and Path(sys.executable).parent.resolve() == installer.home().resolve()}
 
 
+picked = ""  # nur in den Ordner, den der Nutzer selbst im Fenster ausgesucht hat, zieht MultiChat um
+
+
 def post_location_pick(p):
+    global picked
     import webview
     _location()
+    picked = ""
     if not window or not (visible or in_tray):
         raise ApiError(400, tr("Das geht nur im Fenster von MultiChat"))
     found = window.create_file_dialog(webview.FileDialog.FOLDER, directory=str(installer.home().parent))
     if not found:
         return {}
     found = Path(found if isinstance(found, str) else found[0])
-    return {"folder": str(found if found.name.lower() == "multichat" else found / "MultiChat")}
+    picked = str(found if found.name.lower() == "multichat" else found / "MultiChat")
+    return {"folder": picked}
 
 
 def post_location_move(p):
     _location()
+    if not picked or p.get("folder") != picked:
+        raise ApiError(400, tr("Ungültige Anfrage"))
     try:
-        installer.start_move(str(p.get("folder") or ""))
+        installer.start_move(picked)
     except OSError as e:
         raise ApiError(400, str(e))
     return {"ok": True}
@@ -1764,9 +1783,11 @@ def post_mod(p):
 def post_logout(p):
     plat = platforms.get(p.get("platform"))
     if plat:
+        was = follows.way(plat.name)  # die Liste kann offiziell gekommen sein, auch wenn der Chat ueber den Popout-Weg laeuft
         plat.set_auth(None)
-        if not popout_on(plat.name):
+        if was == "official" or not popout_on(plat.name):
             follows.forget(plat.name)
+        if plat is twitch or not popout_on(plat.name):  # die Emotes von Twitch kommen immer offiziell
             own_emotes.forget(plat.name)
     return status()
 
@@ -2012,6 +2033,7 @@ def post_tiktok_open(p):
     name = str(p.get("name") or "")
     if not re.fullmatch(r"[a-z0-9_.]{1,40}", name):
         raise ApiError(400, tr("Ungültiger Kanalname"))
+    entered("tiktok", name)
     tiktok_reader.open(name, str(p.get("viewer") or "")[:10])
     return {"ok": True}
 
@@ -2067,10 +2089,29 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(raw)
 
+    def stranger(self):
+        """Anfragen fremder Webseiten. Der Browser sagt selbst dazu, woher sie kommen. Oeffnen duerfen sie nur die Seite (so macht
+        es das OBS-Plugin) und den Rueckweg der Anmeldung. Programme ohne Browser schicken diese Angabe nicht mit."""
+        if self.headers.get("Sec-Fetch-Site", "none") in ("same-origin", "none"):
+            return False
+        opens = self.command == "GET" and self.headers.get("Sec-Fetch-Mode") == "navigate" and self.headers.get("Sec-Fetch-Dest") == "document"
+        return not (opens and self.path.partition("?")[0] in ("/", "/kick/callback", "/youtube/callback"))
+
     def guarded(self, fn):
-        # Host-Pruefung: fremde Webseiten sollen diesen Server nicht ansprechen koennen.
-        if self.headers.get("Host") != f"localhost:{PORT}":
-            return self.reply(403, {"error": tr("Bitte {0} benutzen", BASE)})
+        # Andere Konten auf diesem Rechner erreichen den Server auch, duerfen aber nichts.
+        try:
+            mine = nachbar.own(self.client_address[:2], self.connection.getsockname()[:2])
+        except (OSError, ValueError) as e:
+            print("Herkunft nicht lesbar:", repr(e))
+            mine = False
+        try:
+            if not mine or self.stranger():
+                return self.reply(403, {"error": tr("Nicht erlaubt")})
+            # Host-Pruefung: fremde Webseiten sollen diesen Server nicht ansprechen koennen.
+            if self.headers.get("Host") != f"localhost:{PORT}":
+                return self.reply(403, {"error": tr("Bitte {0} benutzen", BASE)})
+        except ConnectionError:
+            return
         try:
             fn()
         except ApiError as e:
@@ -2088,7 +2129,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def get(self):
         u = urllib.parse.urlsplit(self.path)
-        q = dict(urllib.parse.parse_qsl(u.query))
+        q = dict(urllib.parse.parse_qsl(u.query, keep_blank_values=True))  # sonst fehlen "now" und "fresh"
         if u.path in FILES:
             name, ctype = FILES[u.path]
             raw = (WEB / name).read_bytes()
@@ -2111,6 +2152,7 @@ class Handler(BaseHTTPRequestHandler):
             slug = q.get("slug", "")
             if not re.fullmatch(r"[a-z0-9_-]{1,40}", slug):
                 raise ApiError(400, tr("Ungültiger Kanalname"))
+            entered("kick", slug)
             self.reply(200, {**kick.channel(slug), "socket": kick.socket_url()})
         elif u.path == "/api/kick/recent":
             if not re.fullmatch(r"[0-9]{1,20}", q.get("channel", "")):
@@ -2173,6 +2215,7 @@ class Handler(BaseHTTPRequestHandler):
             channel = q.get("channel", "")
             if not re.fullmatch(r"[\w.·-]{1,40}", channel):
                 raise ApiError(400, tr("Ungültiger Kanalname"))
+            entered("youtube", channel)
             video = youtube_read(youtube.find_live, channel)
             found = youtube_read(youtube.open_chat, video) if video else None
             self.reply(200, {"video": video, "key": found[0], "events": found[1]} if found else {"offline": True})
@@ -2209,6 +2252,9 @@ class Handler(BaseHTTPRequestHandler):
             self.reply(404, {"error": tr("Nicht gefunden")})
 
     def post(self):
+        # Eigener Header: den koennen fremde Webseiten nicht mitschicken. Erst pruefen, dann lesen.
+        if self.headers.get("X-MultiChat") != "1":
+            raise ApiError(403, tr("Nicht erlaubt"))
         size = self.headers.get("Content-Length") or "0"
         if not re.fullmatch(r"[0-9]{1,15}", size):
             raise ApiError(400, tr("Ungültige Anfrage"))
@@ -2218,9 +2264,6 @@ class Handler(BaseHTTPRequestHandler):
                 size -= len(part)
             raise ApiError(413, tr("Das ist zu groß"))
         raw = self.rfile.read(size)
-        # Eigener Header: den koennen fremde Webseiten nicht mitschicken.
-        if self.headers.get("X-MultiChat") != "1":
-            raise ApiError(403, tr("Nicht erlaubt"))
         fn = POST.get(self.path)
         if not fn:
             raise ApiError(404, tr("Nicht gefunden"))
@@ -2242,6 +2285,23 @@ class Server(ThreadingHTTPServer):
         # Das Original fragt noch nach dem Namen des Rechners im Netz. Auf dem Mac dauert das eine halbe Minute.
         socketserver.TCPServer.server_bind(self)
         self.server_name, self.server_port = "localhost", self.server_address[1]
+
+
+class Server6(Server):
+    address_family = socket.AF_INET6
+
+
+def listen():
+    """"localhost" heisst 127.0.0.1 oder ::1, welches zuerst drankommt, entscheidet der Browser. Darum beide belegen, sonst
+    koennte auf dem zweiten ein fremdes Programm antworten."""
+    first = Server(("127.0.0.1", PORT), Handler)
+    try:
+        return [first, Server6(("::1", PORT), Handler)]
+    except OSError as e:
+        if e.errno in (errno.EADDRINUSE, errno.EACCES, 10048, 10013):
+            first.server_close()
+            raise
+        return [first]  # IPv6 ist abgeschaltet
 
 
 def show_running():
@@ -2276,12 +2336,14 @@ def main():
     if for_obs:
         obs_pid = int(sys.argv[2]) if sys.argv[2:3] and sys.argv[2].isdigit() else 0
     try:
-        server = Server(("127.0.0.1", PORT), Handler)
+        servers = listen()
     except OSError:
         if not for_obs and not show_running():
             installer.message(tr("MultiChat kann nicht starten: Port {0} wird schon von einem anderen Programm oder einer alten MultiChat-Version benutzt.", PORT), error=True)
         return
-    threading.Thread(target=server.serve_forever, daemon=True).start()
+    server = servers[0]
+    for s in servers:
+        threading.Thread(target=s.serve_forever, daemon=True).start()
     try:
         import webview
         visible = not for_obs
@@ -2308,7 +2370,8 @@ def main():
         webview.start(gui="edgechromium")  # laeuft, bis das Fenster geschlossen wird
     except Exception as e:
         installer.message(tr("Das MultiChat-Fenster konnte nicht geöffnet werden. Meist fehlt die Microsoft Edge WebView2-Laufzeit.\n\n{0}", e), error=True)
-    server.shutdown()
+    for s in servers:
+        s.shutdown()
 
 
 if __name__ == "__main__":

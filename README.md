@@ -195,7 +195,7 @@ When a new version is out, an “Update to …” button appears at the top. One
 | **chat** | to sign in to the platform once |
 | **moderate** | to be signed in, and the streamer must have made you a mod. Not needed in your own channel. |
 
-There are two ways to sign in, you choose one per platform. Only one of them runs at a time, so nothing arrives or is sent twice.
+There are two ways to sign in, you choose one per platform. Chat is only read and written through one of them at a time, so nothing arrives or is sent twice.
 
 **Popout chat (Windows only):** Easier to set up, but uses more memory and CPU. MultiChat opens the popout chat of Twitch, Kick or YouTube invisibly in the background and reads and writes through it. The program needs your login directly for this: you sign in in a window on the real site of the platform. MultiChat does not read your password, and the sign-in stays on your PC. The video then uses your account too, as far as the platform allows it. For that, MultiChat sets the tracking protection of its own built-in browser to “Basic” while you are signed in this way. Deleting single messages does not work this way, and on YouTube no mod actions.
 
@@ -302,7 +302,7 @@ The code is open source under the [MIT license](LICENSE), so you can read, use a
 
 ## Privacy
 
-- MultiChat only runs on your computer. There is no server and no tracking.
+- MultiChat only runs on your computer. There is no server and no tracking. Websites and other user accounts on the same computer have no access to it.
 - Sign-ins and settings are stored encrypted on your side: tied to your user account on Windows, in the keyring on Linux. If there is no keyring on Linux, MultiChat says so in the settings.
 - It only connects to the platforms you enter (for Kick including its chat service Pusher), to BetterTTV, FrankerFaceZ and 7TV for emotes and to GitHub for updates. The search in the channel list also asks Twitch, Kick and YouTube for the name you type.
 

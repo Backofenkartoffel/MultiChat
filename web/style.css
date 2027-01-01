@@ -269,11 +269,11 @@ body.arrow-top:not(.nohead) #fold.resting::before, body.arrow-top #fold-mod.rest
 body:not(.nomod) .msg.insulting:not(.me) { background: color-mix(in srgb, var(--danger) 17%, transparent); box-shadow: inset 3px 0 var(--danger); }
 .nomod .insult, .stream .insult { display: none; }
 .stream .msg.insulting:not(.me) { background: none !important; box-shadow: none !important; }
-.msg.gone .body { text-decoration: line-through; color: var(--dim); }
+.msg.gone :is(.body, .said) { text-decoration: line-through; color: var(--dim); }
 .msg.gone img { opacity: .4; }
 .msg .note { color: var(--danger); font-size: .86em; margin-left: 6px; }
 /* Streaming-Modus: geloeschte Texte und Hervorhebungen gehoeren nicht ins Bild */
-.stream .msg.gone .body, .stream .msg.gone .quote, .stream .history .gone, .stream .private { display: none; }
+.stream :is(.msg, .entry).gone:not(.keep) :is(.body, .said), .stream .msg:is(.gone, .quote-gone) .quote, .stream .history .gone, .stream .private { display: none; }
 .stream .msg.hit, .stream .msg.person, .stream .msg.me { background: none; box-shadow: none; }
 .stream .for-me { display: none; }
 #stream[aria-pressed=true] { background: var(--warn); color: var(--mark-text); border-color: var(--warn); font-weight: 600; }
@@ -969,8 +969,9 @@ button.shot:disabled { opacity: .5; }
 .view-stream .msg .name { pointer-events: none; margin-right: .35em; }
 .view-stream .msg :is(time, .logo, .gift, .badge) { margin-right: .35em; }
 .view-stream.plain-names .msg .name { color: inherit !important; }
-.view-stream .msg :is(.tools, .quote, .note, .insult, .for-me), .view-stream .msg.gone,
+.view-stream .msg :is(.tools, .quote, .note, .insult, .for-me), .view-stream .msg.gone:not(.system, .keep), .view-stream .msg.gone:not(.keep) .said,
 .view-stream.no-time time, .view-stream.no-icons .msg .logo, .view-stream.no-badges .badge { display: none; }
+.view-stream .msg.gone.keep :is(.body, img) { text-decoration: none; color: inherit; opacity: 1; }
 .view-stream .body::after { display: none !important; }
 /* Quelle "Zuschauer" */
 .view-viewers > :not(#viewers), .view-poll > :not(#ballot) { display: none !important; }

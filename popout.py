@@ -7,6 +7,7 @@ Was in Anmeldefeldern steht und welche Schluessel die Seite benutzt, liest Multi
 """
 import itertools
 import json
+import re
 import shutil
 import sys
 import threading
@@ -40,7 +41,7 @@ HOOK = r"""(() => {
     for (const l of data.split("\r\n")) {
       if (!/ (PRIVMSG|USERNOTICE|CLEARCHAT|CLEARMSG|ROOMSTATE|USERSTATE|NOTICE) #/.test(l)) continue;
       put(l);
-      const own = / USERSTATE (#\w+)$/.exec(l); // eigene Nachrichten schickt Twitch nicht an die Verbindung zurueck, die sie gesendet hat
+      const own = /^(?:@\S* )?:\S+ USERSTATE (#\w+)$/.exec(l); // eigene Nachrichten schickt Twitch nicht an die Verbindung zurueck, die sie gesendet hat
       if (own && mine && l[0] === "@") {
         const nick = (/display-name=([^;]*)/.exec(l)?.[1] || "").toLowerCase();
         put(l.split(" ")[0] + ";tmi-sent-ts=" + Date.now() + " :" + nick + "!" + nick + "@x PRIVMSG " + own[1] + " :" + mine);
@@ -270,9 +271,10 @@ class Chat:
                 for x in d["items"]:
                     self.seq += 1
                     self.events.append((self.seq, x if self.platform != "youtube" else youtube.events(x)))
-                    if self.platform == "twitch" and " ROOMSTATE #" in x:  # spaeter kommt nur noch, was sich aendert
+                    kind = re.match(r"(?:@\S* )?(?::\S+ )?([A-Z]+) #", x) if self.platform == "twitch" else None  # nur an seiner Stelle, nicht im Text einer Nachricht
+                    if kind and kind[1] == "ROOMSTATE":  # spaeter kommt nur noch, was sich aendert
                         self.room = [x] if "room-id=" in x and "followers-only=" in x and "slow=" in x else [*self.room, x][-40:]
-                    elif self.platform == "twitch" and " USERSTATE #" in x:
+                    elif kind and kind[1] == "USERSTATE":
                         self.me = x
 
     def send(self, text):

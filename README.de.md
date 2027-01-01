@@ -195,7 +195,7 @@ Gibt es eine neue Version, erscheint oben der Knopf „Update auf …“. Ein Kl
 | **mitschreiben** | eine einmalige Anmeldung bei der Plattform |
 | **moderieren** | die Anmeldung, und der Streamer muss dich zum Mod gemacht haben. Im eigenen Kanal nicht nötig. |
 
-Es gibt zwei Wege, und du wählst je Plattform einen. Es läuft immer nur einer davon, damit nichts doppelt ankommt oder doppelt gesendet wird.
+Es gibt zwei Wege, und du wählst je Plattform einen. Chat lesen und schreiben läuft immer nur über einen davon, damit nichts doppelt ankommt oder doppelt gesendet wird.
 
 **Popout-Chat (nur Windows):** Leichter einzurichten, aber rechenintensiver. MultiChat öffnet den Popout-Chat von Twitch, Kick oder YouTube unsichtbar im Hintergrund und liest und schreibt darüber. Das Programm braucht dafür deinen Login direkt: Du meldest dich in einem Fenster auf der echten Seite der Plattform an. Dein Passwort liest MultiChat nicht mit, die Anmeldung bleibt auf deinem PC. Auch das Video läuft dann über dein Konto, soweit die Plattform das zulässt. Dafür stellt MultiChat den Tracking-Schutz seines eigenen eingebauten Browsers auf „Einfach“, solange du so angemeldet bist. Einzelne Nachrichten löschen geht so nicht, bei YouTube gar keine Mod-Aktionen.
 
@@ -302,7 +302,7 @@ Der Code ist Open Source unter der [MIT-Lizenz](LICENSE), du kannst alles nachle
 
 ## Datenschutz
 
-- MultiChat läuft nur auf deinem Rechner. Es gibt keinen Server und keine Statistik.
+- MultiChat läuft nur auf deinem Rechner. Es gibt keinen Server und keine Statistik. Webseiten und andere Benutzerkonten auf demselben Rechner haben keinen Zugriff darauf.
 - Anmeldungen und Einstellungen liegen verschlüsselt bei dir: unter Windows an dein Benutzerkonto gebunden, unter Linux im Schlüsselbund. Gibt es unter Linux keinen, sagt MultiChat das in den Einstellungen.
 - Verbindungen gehen nur zu den Plattformen, die du einträgst (bei Kick samt dessen Chat-Dienst Pusher), zu BetterTTV, FrankerFaceZ und 7TV für Emotes und zu GitHub für Updates. Die Suche in der Kanalliste fragt außerdem Twitch, Kick und YouTube nach dem Namen, den du eintippst.
 
