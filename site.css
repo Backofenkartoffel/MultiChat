@@ -185,6 +185,21 @@ dd > code:only-child { display: block; padding: 10px 14px; background: #26262b; 
 details { border-bottom: 1px solid #3a3a41; }
 summary { padding: 13px 0; font-weight: 700; cursor: pointer; }
 details p { margin: 0 0 18px; }
+/* Was ist neu: je Version eine Zeile, die neueste ist offen */
+#neu > p { max-width: none; }
+.news { margin-top: 28px; border-top: 1px solid #3a3a41; }
+.news summary { display: grid; grid-template-columns: 190px minmax(0, 1fr) auto 14px; align-items: center; gap: 4px 20px; padding: 18px 0; list-style: none; }
+.news summary::-webkit-details-marker { display: none; }
+.news summary::after { content: ""; width: 9px; height: 9px; margin-top: -4px; border: solid #b1b1ba; border-width: 0 2px 2px 0; rotate: 45deg; }
+.news [open] summary::after { margin-top: 4px; rotate: 225deg; }
+.news summary:hover span { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; }
+.news summary b { font-size: 22px; font-weight: 850; font-variant-numeric: tabular-nums; }
+.news summary span { font-size: 18px; }
+.news small { color: #b1b1ba; font-size: 15px; font-weight: 400; }
+.news [open] summary b { color: var(--brand); }
+.news ul { margin: 0 0 24px 210px; padding-left: 20px; max-width: 66ch; }
+.news li + li { margin-top: 8px; }
+
 footer { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 40px; background: var(--night); color: #f2f2f4; padding-block: 32px !important; }
 footer p { margin: 0; } footer p a { display: inline-block; padding: 10px 16px 10px 0; }
 
@@ -199,6 +214,8 @@ footer p { margin: 0; } footer p a { display: inline-block; padding: 10px 16px 1
   .pills li { width: 100%; }
 }
 @media (max-width: 600px) {
+  .news summary { grid-template-columns: minmax(0, 1fr) 14px; } .news summary > :is(span, small) { grid-column: 1; } .news summary::after { grid-area: 1 / 2; } .news summary b { font-size: 20px; } .news summary span { font-size: 17px; }
+  .news ul { margin-left: 0; }
   nav { column-gap: 16px; } nav a { font-size: 15px; }
   .pitch p { margin-top: 22px; }
   .app { box-shadow: none; } .counts { gap: 4px; padding-inline: 10px; } .counts button { column-gap: 5px; padding-inline: 6px; font-size: 13px; }

@@ -24,6 +24,7 @@
     <a href="#obs">OBS</a>
     <a href="#installieren">Install</a>
     <a href="#einrichten">Set up</a>
+    <a href="#neu">New</a>
     <a href="https://github.com/Backofenkartoffel/MultiChat">GitHub</a>
     <a href="index.html" lang="de" hreflang="de">Deutsch</a>
   </nav>
@@ -136,6 +137,25 @@
       <details><summary>Kick</summary><p>Create an app in the <a href="https://kick.com/settings/developer">Kick settings</a>: redirect URL <code>http://localhost:8765/kick/callback</code>. Permissions: read user, read channel, write to chat, ban, moderate chat messages. Enter the client ID and secret and click “Sign in to Kick”. Kick requires two-factor authentication for this.</p></details>
       <details><summary>YouTube (complicated)</summary><p>You need a free Google project. The eight steps are in the <a href="https://github.com/Backofenkartoffel/MultiChat#set-up">guide on GitHub</a>. Google limits how much you can do per day, which is enough for about 50 bans at most.</p></details>
     </div>
+  </div>
+</section>
+
+<section class="dark band" id="neu" aria-labelledby="h-neu">
+  <h2 id="h-neu">What's new</h2>
+  <p>You can update right inside MultiChat, your settings and sign-ins stay. <a href="https://github.com/Backofenkartoffel/MultiChat/releases">Downloads on GitHub</a></p>
+  <div class="news">
+    <details open><summary><b>3.1.7</b><span>Security update</span><small>January 1, 2027</small></summary>
+      <ul><li>MultiChat now only answers programs running under your own user account. Websites and other accounts on the same computer are turned away.</li><li>In streaming mode, deleted texts now also disappear from events and replies.</li><li>Messages sent with a sub always stay visible. In streaming mode only the insults in them are censored.</li><li>Several fixes for sign-ins, moving the program folder and popout messages.</li></ul></details>
+    <details><summary><b>3.1.6</b><span>Starts faster on Windows</span><small>January 1, 2027</small></summary>
+      <ul><li>MultiChat is now installed as a normal program folder and no longer unpacks itself every time.</li><li>Installing again also brings back your popout sign-ins.</li><li>If the settings file is briefly locked by another program, MultiChat no longer starts empty.</li><li>New users start with the OLED theme in red. If you already use MultiChat, your theme stays.</li></ul></details>
+    <details><summary><b>3.1.5</b><span>Open source, built by GitHub</span><small>December 28, 2026</small></summary>
+      <ul><li>MultiChat is now under the MIT license.</li><li>GitHub builds the Windows file directly from the public code, so anyone can check where it comes from.</li></ul></details>
+    <details><summary><b>3.1.1 to 3.1.4</b><span>Fixes for Kick and Twitch videos</span><small>December 27 and 28, 2026</small></summary>
+      <ul><li>Kicks, channel points, gifted subs and celebrated resubs on Kick now appear in chat and under events.</li><li>The Twitch video no longer stops when you type or open a drop-down list.</li></ul></details>
+    <details><summary><b>3.1.0</b><span>Popout chat and channel list</span><small>December 27, 2026</small></summary>
+      <ul><li>Popout chat as a second way to sign in on Windows, without creating your own app on the platform.</li><li>Channel list with everyone you follow on Twitch and Kick, plus a search for live channels.</li><li>Your own emotes from Twitch and Kick in the picker.</li><li>Frame rate of 30, 60 or unlimited, and stuck videos reload by themselves on Windows.</li></ul></details>
+    <details><summary><b>3.0.0</b><span>Wizard, new themes and polls on stream</span><small>December 26, 2026</small></summary>
+      <ul><li>An installation wizard that also repairs, removes and moves MultiChat to another place.</li><li>Six new themes: Pixel, XP, XP dark, Neon, Terminal and Pastel.</li><li>Polls started with <code>/poll</code> can be shown in OBS.</li><li>Search in the settings and badges as icons.</li></ul></details>
   </div>
 </section>
 
